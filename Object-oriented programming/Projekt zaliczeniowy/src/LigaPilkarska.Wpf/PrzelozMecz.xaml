@@ -1,0 +1,30 @@
+<Window x:Class="LigaPilkarska.Wpf.PrzelozMecz"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Przełóż mecz" Width="500" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner">
+    <StackPanel Margin="24">
+        <TextBlock Text="Przełóż mecz" Style="{StaticResource TytulOkna}"/>
+
+        <TextBlock Text="Mecz" Style="{StaticResource EtykietaPola}"/>
+        <ComboBox x:Name="WyborMeczu" HorizontalAlignment="Stretch" Margin="0,0,0,12" SelectionChanged="WybranyMecz"/>
+
+        <Grid Margin="0,0,0,20">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="2*"/>
+                <ColumnDefinition Width="16"/>
+                <ColumnDefinition/>
+            </Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0">
+                <TextBlock Text="Nowa data" Style="{StaticResource EtykietaPola}"/>
+                <DatePicker x:Name="NowaData"/>
+            </StackPanel>
+            <StackPanel Grid.Column="2">
+                <TextBlock Text="Godzina (GG:MM)" Style="{StaticResource EtykietaPola}"/>
+                <TextBox x:Name="NowaGodzina"/>
+            </StackPanel>
+        </Grid>
+
+        <Button Content="Przełóż mecz" HorizontalAlignment="Right" MinWidth="150" Style="{DynamicResource AccentButtonStyle}" IsDefault="True" Click="Btn_Zatwierdz"/>
+    </StackPanel>
+</Window>
