@@ -1,4 +1,4 @@
-# Zadania z ćwiczeń (C programming exercises)
+# C programming exercises
 
 My solutions to the C programming lab exercises from my first year of university. All tasks are gathered in a single console application with a menu: pick a lab, then pick a task to run it.
 
