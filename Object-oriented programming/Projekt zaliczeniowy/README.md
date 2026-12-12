@@ -4,7 +4,8 @@ A C# project created for an object-oriented programming course. It models a foot
 
 The library handles teams, players, coaches, referees and stadiums. It generates the season schedule, records match results with full validation, and keeps the league table and player rankings up to date. The whole league can be saved to and loaded from an XML file.
 
-<img width="1082" height="667" alt="image" src="https://github.com/user-attachments/assets/02acb218-48b0-4c9e-85c9-235c7cfa8f04" />
+<img width="929" height="553" alt="image" src="https://github.com/user-attachments/assets/45355265-df5c-443e-9363-b24d853fdea0" />
+
 
 
 ## Features
