@@ -8,8 +8,8 @@ The reports are written in Polish.
 
 | | Project | Methods | Report |
 |---|---|---|---|
-| 1 | [Linear ordering and cluster analysis](Projekt%201%20-%20Porza%CC%A8dkowanie%20liniowe%20oraz%20analiza%20skupien%CC%81/) | Hellwig's method, TOPSIS, standardised sums, average ranks, Kendall's W, Local Outlier Factor, Ward's clustering, k-means | [View report](https://wwapp7.github.io/Undergraduate-projects/Statistical%20data%20analysis/Projekt%201%20-%20Porza%CC%A8dkowanie%20liniowe%20oraz%20analiza%20skupien%CC%81/Porzadkowanie-liniowe-oraz-analiza-skupien.html) |
-| 2 | [Multidimensional scaling](Projekt%202%20-%20Skalowanie%20wielowymiarowe/) | Classical MDS, Sammon mapping, non-metric MDS, STRESS | [View report](https://wwapp7.github.io/Undergraduate-projects/Statistical%20data%20analysis/Projekt%202%20-%20Skalowanie%20wielowymiarowe/Skalowanie-wielowymiarowe.html) |
+| 1 | Linear ordering and cluster analysis | Hellwig's method, TOPSIS, standardised sums, average ranks, Kendall's W, Local Outlier Factor, Ward's clustering, k-means | [View report](https://wwapp7.github.io/Undergraduate-projects/Statistical%20data%20analysis/Projekt%201%20-%20Porza%CC%A8dkowanie%20liniowe%20oraz%20analiza%20skupien%CC%81/Porzadkowanie-liniowe-oraz-analiza-skupien.html) |
+| 2 | Multidimensional scaling | Classical MDS, Sammon mapping, non-metric MDS, STRESS | [View report](https://wwapp7.github.io/Undergraduate-projects/Statistical%20data%20analysis/Projekt%202%20-%20Skalowanie%20wielowymiarowe/Skalowanie-wielowymiarowe.html) |
 
 ### Project 1: Linear ordering and cluster analysis
 
