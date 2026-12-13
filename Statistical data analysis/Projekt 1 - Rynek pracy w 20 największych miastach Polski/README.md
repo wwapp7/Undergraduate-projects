@@ -1,4 +1,6 @@
-# Labour markets in Poland's 20 largest cities
+# Project 1: Labour markets in Poland's 20 largest cities
+
+[View the full interactive HTML report](https://wwapp7.github.io/Undergraduate-projects/Statistical%20data%20analysis/Projekt%201%20-%20Rynek%20pracy%20w%2020%20najwie%CC%A8kszych%20miastach%20Polski/Rynki-pracy-w-miastach.html)
 
 A multivariate statistical analysis project in R Markdown. It ranks the labour markets of the 20 most populous Polish cities using four linear ordering methods, then groups the cities with hierarchical and k-means clustering.
 
