@@ -1,4 +1,4 @@
-# Project 1: Linear ordering and cluster analysis
+# Project 1: Linear ordering and cluster analysis of labour markets in Poland's 20 largest cities
 
 [View the full interactive HTML report](https://wwapp7.github.io/Undergraduate-projects/Statistical%20data%20analysis/Projekt%201%20-%20Porza%CC%A8dkowanie%20liniowe%20oraz%20analiza%20skupien%CC%81/Rynki-pracy-w-miastach.html)
 
