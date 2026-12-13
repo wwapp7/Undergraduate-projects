@@ -1,6 +1,6 @@
 # Project 2: Multidimensional scaling of labour markets in Poland's 20 largest cities
 
-[View the full interactive HTML report](https://wwapp7.github.io/Undergraduate-projects/Statistical%20data%20analysis/Projekt%201%20-%20Porza%CC%A8dkowanie%20liniowe%20oraz%20analiza%20skupien%CC%81/Rynki-pracy-w-miastach.html)
+[View the full interactive HTML report](https://wwapp7.github.io/Undergraduate-projects/Statistical%20data%20analysis/Projekt%202%20-%20Skalowanie%20wielowymiarowe/Skalowanie-wielowymiarowe.html)
 
 A multivariate statistical analysis project in R Markdown. It reduces 8 labour market indicators of the 20 most populous Polish cities to 1, 2 and 3 dimensions with three multidimensional scaling (MDS) techniques. It then compares how well each one preserves the original distances between cities.
 
