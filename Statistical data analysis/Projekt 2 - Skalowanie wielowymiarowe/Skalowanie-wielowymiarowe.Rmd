@@ -1,0 +1,760 @@
+---
+title: "Skalowanie wielowymiarowe"
+author: "Wiktor Wójcik"
+date: "2024-12-20"
+output:
+  rmdformats::downcute:
+    toc_depth: 3
+    df_print: paged
+    code_folding: hide
+    dev: "svglite"
+    mathjax: null
+    pandoc_args: ["--mathml"]
+    version: 5
+    bootswatch: flatly
+---
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+knitr::opts_chunk$set(warning = FALSE, message = FALSE)
+knitr::opts_chunk$set(dev = 'svglite', dev.args = list(bg = "transparent"))
+options(knitr.kable.NA = "–")
+```
+```{css, echo=FALSE}
+h1 {
+  text-align: center;
+}
+
+h4 {
+  text-align: right;
+}
+
+math {
+  font-size: 1.15em;
+}
+
+:root, body, * {
+  scrollbar-color:
+    color-mix(in srgb, var(--text-color) 40%, transparent)
+    var(--page-background) !important;
+
+  scrollbar-width: thin !important;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--page-background);
+}
+
+::-webkit-scrollbar-thumb {
+  background-color:
+    color-mix(in srgb, var(--text-color) 40%, transparent);
+
+  border-radius: 5px;
+  border: 2px solid var(--page-background);
+}
+
+::-webkit-scrollbar-corner {
+  background: var(--page-background);
+}
+```
+```{r, echo=FALSE}
+library(readxl)
+library(dplyr)
+library(tidyr)
+library(ggplot2)
+library(ggrepel)
+library(psych)
+library(knitr)
+library(kableExtra)
+library(MASS)
+library(plotly)
+
+theme_dynamic <- function() {
+  theme_minimal(base_size = 12) +
+    theme(
+      plot.title = element_text(color = "gray50"),
+      plot.subtitle = element_text(color = "gray50"),
+      axis.title = element_text(color = "gray50"),
+      axis.text = element_text(color = "gray50"),
+      axis.text.x = element_text(color = "gray50"),
+      strip.text = element_text(color = "gray50"),
+      legend.title = element_text(color = "gray50"),
+      legend.text = element_text(color = "gray50"),
+      plot.background = element_rect(fill = "transparent", color = NA),
+      panel.background = element_rect(fill = "transparent", color = NA),
+      legend.background = element_rect(fill = "transparent", color = NA),
+      panel.grid.major = element_blank(),
+      panel.grid.minor = element_line(color = "gray50")
+    )
+}
+
+tytul_wykresu <- function() {
+  theme(plot.title = element_text(size = 14, face = "bold", hjust = 0.5),
+        plot.subtitle = element_text(hjust = 0.5))
+}
+
+tabela <- function(df, podpis = NULL, cyfry = 2, wysokosc = NULL, ...) {
+  wynik <- kbl(df,
+               format = "html",
+               digits = cyfry,
+               align = "c",
+               escape = FALSE,
+               caption = if (!is.null(podpis)) paste0("<div style='text-align:center;'>", podpis, "</div>"),
+               ...) %>%
+    kable_styling(full_width = TRUE, position = "center") %>%
+    row_spec(0, bold = TRUE, color = "white", background = "black")
+  if (nrow(df) > 0) {
+    wynik <- row_spec(wynik, seq_len(nrow(df)), color = "var(--text-color)", background = "var(--background-color)")
+  }
+  if (!is.null(wysokosc)) {
+    wynik <- scroll_box(wynik, width = "100%", height = wysokosc)
+  }
+  wynik
+}
+
+liczba <- function(x, cyfry = 2) {
+  format(round(x, cyfry), decimal.mark = ",", nsmall = cyfry)
+}
+
+wymien <- function(x) {
+  if (length(x) == 1) return(x)
+  paste(paste(head(x, -1), collapse = ", "), "oraz", tail(x, 1))
+}
+
+kolory_technik <- c("Klasyczne" = "#5fa8d3", "Sammon" = "#b2182b", "Niemetryczne" = "#e6a23c")
+```
+
+# Wstęp
+Projekt ma na celu próbę zmniejszenia liczby wymiarów obiektów w celach interpretacyjnych, a więc do 1, 2 lub 3 wymiarów, przy jak najmniejszej stracie informacji. Dane użyte w projekcie dotyczą atrakcyjności rynków pracy w 20 największych miastach w Polsce (pod względem ludności). Pochodzą z 2022 r., a pobrane zostały z [Banku Danych Lokalnych GUS-u](https://bdl.stat.gov.pl/bdl/start).
+
+```{r}
+dane <- as.data.frame(read_excel("data/dane.xlsx"))
+dane$Powiat <- sub("Powiat m\\. st\\. |Powiat m\\. ", "", dane$Powiat)
+
+rownames(dane) <- dane$Powiat
+dane <- dane[-1]
+miasta <- rownames(dane)
+```
+
+## Przedstawienie danych
+Zanim przejdziemy do redukcji wymiarów, zapoznamy się z naszymi danymi.
+```{r}
+tabela(tibble::rownames_to_column(dane, "Miasto"), podpis = "Dane wejściowe", wysokosc = "350px")
+```
+Jak możemy zauważyć w danych uwzględnione jest 20 największych miast w Polsce posortowanych według liczby ludności. Każde z miast jest reprezentowane przez 8 zmiennych wpływających na atrakcyjność rynku pracy. Są to:
+```{r, echo=FALSE}
+tibble(
+  Zmienna = c("<i>bezrobotni</i>", "<i>wynagrodzenie</i>", "<i>podmiotyWpisane</i>",
+              "<i>saldoMigracji</i>", "<i>inwestycje</i>", "<i>oferty</i>", "<i>absolwenci</i>",
+              "<i>podmiotyWykreslone</i>"),
+  Opis = c("procent zarejestrowanych bezrobotnych pozostających bez pracy dłużej niż 1 rok",
+           "przeciętne miesięczne wynagrodzenie brutto",
+           "liczba podmiotów gospodarki narodowej wpisanych do rejestru REGON na 1000 ludności",
+           "saldo migracji na 1000 ludności",
+           "nakłady inwestycyjne w przedsiębiorstwach na 1 mieszkańca",
+           "liczba ofert pracy w ciągu roku na 1000 ludności",
+           "liczba absolwentów uczelni wyższych na 1000 ludności",
+           "liczba podmiotów gospodarki narodowej wykreślonych z rejestru REGON na 1000 ludności")
+) %>%
+  tabela(podpis = "Zmienne użyte w badaniu")
+```
+
+## Statystyki opisowe zmiennych
+Wiedząc już, za co odpowiadają poszczególne zmienne, przejdźmy do zapoznania się z ich charakterystyką. W tym celu obliczymy ich statystyki opisowe.
+```{r}
+wsp_zmiennosci <- function(x) {
+  sd(x) / mean(x)
+}
+
+statystyki <- describe(dane) %>%
+  as.data.frame() %>%
+  transmute(Średnia = mean,
+            Mediana = median,
+            `Odch. std.` = sd,
+            Min. = min,
+            Maks. = max,
+            Skośność = skew,
+            Kurtoza = kurtosis,
+            cv = sapply(dane, function(x) if (all(x > 0)) wsp_zmiennosci(x) else NA_real_))
+
+statystyki %>%
+  tibble::rownames_to_column("Zmienna") %>%
+  tabela(podpis = "Statystyki opisowe zmiennych")
+```
+Średnia wartość zmiennej `bezrobotni` wynosi 37,46, a współczynnik zmienności wynosi 0,25, co wskazuje na stosunkowo niską zmienność w danych. Skośność wynosi -0,25, co sugeruje lekką lewostronną asymetrię: w nieco większej części miast odsetek długotrwale bezrobotnych jest wyższy od średniej, a niższe wartości występują rzadziej.
+
+Wynagrodzenia mają średnią wartość na poziomie 6918,78, a współczynnik zmienności wynosi 0,11, co oznacza stosunkowo niewielką zmienność w odniesieniu do średniej. Skośność wynosi 0,64, co wskazuje na prawostronną asymetrię: w większości miast wynagrodzenia są niższe od średniej, którą podnosi kilka miast o wyraźnie wyższych płacach.
+
+Dla liczby podmiotów wpisanych średnia wynosi 172,73, a współczynnik zmienności to 0,23, co wskazuje na umiarkowaną zmienność w tej kategorii. Rozkład liczby podmiotów wykazuje prawostronną asymetrię (skośność 1,00), co oznacza, że większość danych skupia się wokół niższych wartości, ale występują też nieliczne przypadki z wyraźnie wyższymi wartościami.
+
+Saldo migracji wynosi średnio -0,14. Współczynnik zmienności tej zmiennej nie ma interpretacji, ponieważ przyjmuje ona zarówno wartości dodatnie, jak i ujemne, a jej średnia jest bliska zera (formalnie wynosi on -17,14). O zróżnicowaniu lepiej świadczy odchylenie standardowe równe 2,36 przy wartościach od -4,19 do 4,21. Skośność wynosi 0,44, co wskazuje na niewielką prawostronną asymetrię, ale saldo migracji w większości przypadków oscyluje wokół zera, z nielicznymi dużymi odchyleniami.
+
+Inwestycje mają średnią wartość 8545,25, a współczynnik zmienności równy 0,52 sugeruje wysoką zmienność. Skośność wynosi 2,10, co wskazuje na silną prawostronną asymetrię – duża część danych skupia się wokół niższych wartości, ale istnieje grupa bardzo wysokich inwestycji, które znacznie wpływają na rozkład.
+
+Średnia liczba ofert to 35,73, a współczynnik zmienności wynosi 0,33, co wskazuje na umiarkowaną zmienność w liczbie ofert. Skośność 0,78 oznacza lekki prawostronny rozkład, co sugeruje, że większa liczba ofert występuje rzadziej, ale wciąż są obecne przypadki z wyższymi wartościami.
+
+Liczba absolwentów wynosi średnio 27,59, a współczynnik zmienności 0,50 wskazuje na silną zmienność tej zmiennej. Skośność 0,17 wskazuje, że rozkład liczby absolwentów jest bliski symetrycznemu, z minimalnym przesunięciem w stronę wyższych wartości.
+
+Podmioty wykreślone mają średnią wartość 7,86, a współczynnik zmienności wynosi 0,13, co oznacza bardzo małą zmienność w tej zmiennej. Skośność -0,29 wskazuje na niewielką lewostronną asymetrię, sugerując, że rzadziej występują niższe wartości liczby wykreślonych podmiotów.
+
+## Wartości odstające
+Kolejnym etapem będzie sprawdzenie naszych danych pod kątem wartości odstających. W tym celu posłużymy się wykresami pudełkowymi.
+
+```{r, fig.width=10, fig.height=5.5}
+dane_wykres <- dane %>%
+  tibble::rownames_to_column("Miasto") %>%
+  pivot_longer(-Miasto, names_to = "Zmienna", values_to = "Wartość")
+
+outliers <- dane_wykres %>%
+  group_by(Zmienna) %>%
+  mutate(
+    Q1 = quantile(Wartość, probs = 0.25),
+    Q3 = quantile(Wartość, probs = 0.75),
+    IQR = Q3 - Q1,
+    lower_whisker = Q1 - 1.5 * IQR,
+    upper_whisker = Q3 + 1.5 * IQR,
+    is_outlier = Wartość < lower_whisker | Wartość > upper_whisker
+  ) %>%
+  filter(is_outlier) %>%
+  ungroup()
+
+ggplot(dane_wykres, aes(x = "", y = Wartość)) +
+  geom_boxplot(fill = "lightblue", color = "gray50", outlier.color = "#b2182b", outlier.size = 2) +
+  geom_text(data = outliers, aes(label = Miasto), color = "gray50", hjust = 1, nudge_x = -0.1, size = 3) +
+  facet_wrap(~ Zmienna, scales = "free_y", nrow = 2, ncol = 4) +
+  labs(title = "Rozkład zmiennych", x = NULL, y = "Wartość") +
+  theme_dynamic() +
+  tytul_wykresu()
+```
+
+Jak możemy zauważyć, w naszych danych znajdują się outliery, ale ze względu na to, że w tym projekcie najbardziej zależy nam na odwzorowaniu odległości między obiektami, decydujemy się na pozostawienie ich. Oczywiście najprawdopodobniej wpłynie to na zaburzenie standaryzacji w mniejszym lub większym stopniu, ale nie ma tutaj wyjścia idealnego.
+
+## Korelacje
+Na końcu sprawdźmy jeszcze korelacje między zmiennymi. Z uwagi na to, że w naszych danych mamy wartości odstające, skorzystamy z korelacji Spearmana, która jest bardziej odporna na outliery niż zwykła korelacja Pearsona.
+
+```{r, fig.width=9, fig.height=7}
+korelacje <- cor(dane, method = "spearman")
+
+as.data.frame(as.table(korelacje)) %>%
+  rename(Zmienna1 = Var1, Zmienna2 = Var2, Korelacja = Freq) %>%
+  filter(as.integer(Zmienna1) > as.integer(Zmienna2)) %>%
+  ggplot(aes(x = Zmienna2, y = Zmienna1, fill = Korelacja)) +
+  geom_tile(color = "white") +
+  geom_text(aes(label = sprintf("%.2f", Korelacja)), color = "white", fontface = "bold") +
+  scale_fill_gradient2(low = "#b2182b", mid = "lightblue", high = "darkblue", midpoint = 0, limits = c(-1, 1)) +
+  labs(title = "Macierz korelacji Spearmana", x = NULL, y = NULL, fill = "Korelacja") +
+  theme_dynamic() +
+  tytul_wykresu() +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+```
+
+Jak możemy zaobserwować w naszych danych mamy do czynienia z silnymi korelacjami. Wynagrodzenie posiada aż trzy pozytywne współzależności przekraczające poziom 0,7, tj. z podmiotami wpisanymi, saldem migracji oraz inwestycjami. Natomiast z drugiej strony możemy zauważyć, że kilka par ma korelację na poziomie bardzo bliskim 0. Są to absolwenci z podmiotami wykreślonymi oraz wynagrodzenia z bezrobotnymi, co może być dość zaskakujące. Jedynymi czynnikami, które cechuje umiarkowana, negatywna współzależność, są podmioty wykreślone oraz bezrobotni.
+
+# Skalowanie wielowymiarowe
+Przed skalowaniem wielowymiarowym musimy jeszcze zestandaryzować dane za pomocą wzoru:
+$$ z_{i,j} = \dfrac{x_{i,j} - \bar x_j}{s_j},$$
+a następnie obliczyć macierz odległości obiektów zawartych w danych.
+```{r}
+dane_zestandaryzowane <- scale(dane)
+
+macierz_odl <- as.matrix(dist(dane_zestandaryzowane))
+```
+Mając już obliczoną macierz odległości możemy postarać się zidentyfikować potencjalne grupy podobnych miast oraz miasta, które znacząco różnią się od reszty. W tym celu posłużymy się mapą ciepła stworzoną na podstawie przed chwilą obliczonych odległości. Jednak jeżeli bralibyśmy pod uwagę same odległości, to ich interpretacja mogłaby się okazać problematyczna. W związku z tym, w celu polepszenia czytelności wartości na mapie ciepła, podzielimy je przez średnią odległość między dwoma różnymi miastami, tak aby bazować nasze wnioski na wartościach względnych. Wartość większa od 1 oznacza więc, że dwa miasta są od siebie oddalone bardziej niż przeciętna para miast.
+```{r, fig.width=10, fig.height=8.5}
+mapa_macierzy <- function(macierz, tytul, etykieta, limity = NULL) {
+  as.data.frame(as.table(macierz)) %>%
+    rename(Miasto1 = Var1, Miasto2 = Var2, Wartość = Freq) %>%
+    mutate(Miasto1 = factor(Miasto1, levels = rev(miasta)),
+           Miasto2 = factor(Miasto2, levels = miasta)) %>%
+    ggplot(aes(x = Miasto2, y = Miasto1, fill = Wartość)) +
+    geom_tile(color = "white") +
+    geom_text(aes(label = sprintf("%.2f", Wartość),
+                  color = Wartość > mean(range(if (is.null(limity)) Wartość else limity))),
+              size = 2.3, show.legend = FALSE) +
+    scale_color_manual(values = c(`TRUE` = "white", `FALSE` = "gray20")) +
+    scale_fill_gradient(low = "lightblue", high = "darkblue", limits = limity, oob = scales::squish) +
+    labs(title = tytul, x = NULL, y = NULL, fill = etykieta) +
+    theme_dynamic() +
+    tytul_wykresu() +
+    theme(axis.text.x = element_text(angle = 45, hjust = 1))
+}
+
+srednia_odleglosc <- mean(macierz_odl[upper.tri(macierz_odl)])
+odleglosci_wzgledne <- macierz_odl / srednia_odleglosc
+
+mapa_macierzy(odleglosci_wzgledne, "Względne odległości pomiędzy miastami", "Odległość\nwzględna")
+
+bez_przekatnej <- odleglosci_wzgledne
+diag(bez_przekatnej) <- NA
+para_min <- which(bez_przekatnej == min(bez_przekatnej, na.rm = TRUE), arr.ind = TRUE)[1, ]
+```
+Patrząc na powyższą mapę ciepła możemy się pokusić o wstępne wnioski dotyczące odległości obiektów między sobą:
+
+* Przede wszystkim możemy zauważyć, że Warszawa jest miastem, które zdecydowanie odróżnia się od pozostałych. Świadczy o tym fakt, że najmniejsza względna odległość Warszawy od innego miasta to `r liczba(min(bez_przekatnej["Warszawa", ], na.rm = TRUE))` i jest ona odległością od `r ifelse(names(which.min(bez_przekatnej["Warszawa", ])) == "Poznań", "Poznania", names(which.min(bez_przekatnej["Warszawa", ])))`.
+
+* Drugim miastem, które potencjalnie różni się od reszty, jest Sosnowiec. Mimo że najmniejsza odległość nie jest tu aż tak wysoka jak w przypadku Warszawy, to możemy dla niego zaobserwować wiele wartości przekraczających 1 (`r sum(bez_przekatnej["Sosnowiec", ] > 1, na.rm = TRUE)` z 19), co oznacza, że Sosnowiec jest oddalony od większości pozostałych miast bardziej niż przeciętna para miast. Oprócz tego to właśnie odległość między Warszawą a Sosnowcem jest największą ze wszystkich (`r liczba(bez_przekatnej["Warszawa", "Sosnowiec"])`), co oznacza, że są to miasta, które znajdują się po przeciwnych sobie końcach, a zapoznając się wcześniej z danymi oraz znając sytuację gospodarczą obu miast, możemy śmiało stwierdzić, że Warszawa jest miastem o najatrakcyjniejszym rynku pracy, a Sosnowiec o najmniej atrakcyjnym.
+
+* W przypadku Sosnowca możemy jeszcze zwrócić uwagę na relatywną bliskość z Częstochową (`r liczba(bez_przekatnej["Sosnowiec", "Częstochowa"])`), Radomiem (`r liczba(bez_przekatnej["Sosnowiec", "Radom"])`) oraz Białymstokiem (`r liczba(bez_przekatnej["Sosnowiec", "Białystok"])`). Z kolei patrząc następnie na odległości wyżej wymienionych miast od siebie, ale również pozostałych obiektów, możemy zauważyć potencjalną grupę miast bliskich sobie składającą się jeszcze z Kielc, Torunia, Lublina, Olsztyna, Gliwic oraz Szczecina. Ewidentnie jednak badając odległości powyższych miast z Sosnowcem, powinniśmy się wstrzymać z dodaniem go do powyższego grona, ponieważ z niektórymi z tych miast ma relatywnie dużą odległość.
+
+* Przypadkami podobnymi do Sosnowca są jeszcze Bydgoszcz, Poznań i Rzeszów, a więc są one relatywnie odległe od pozostałych miast, ale nie w takim stopniu jak Warszawa i Łódź, która również znacząco różni się od pozostałych miast.
+
+* Warto jeszcze zwrócić uwagę na kolejne skupienie składające się z Krakowa, Wrocławia, Gdańska oraz Katowic. W ich przypadku odległości pomiędzy wszystkimi wyżej wymienionymi miastami są bliskie wartości 0,5, co jest dosyć silną wskazówką w momencie, w którym najmniejsza wartość w całej macierzy to `r liczba(min(bez_przekatnej, na.rm = TRUE))` (między Toruniem i Kielcami).
+
+Podsumowując, poprzez wizualne zbadanie względnej macierzy odległości zidentyfikowaliśmy dwa miasta znacząco odstające od reszty, czyli Warszawę i Łódź. Ciekawym przypadkiem okazał się Sosnowiec, który mimo wielu wysokich wartości odległości potencjalnie jest co najmniej zbliżony do jednego ze skupisk, które zostało przez nas zidentyfikowane, tj. Kielce, Olsztyn, Gliwice, Toruń, Radom, Częstochowa, Gdynia, Białystok, Lublin oraz Szczecin. Jednak najbardziej zwartą grupę miast do siebie bliskich tworzą Kraków, Wrocław, Gdańsk i Katowice. Warto jeszcze dodać, że przypadkami podobnymi do wcześniej wspomnianego Sosnowca są Rzeszów, Poznań oraz Bydgoszcz.
+
+Ostatnim już krokiem będzie zdefiniowanie miary, którą będziemy używać do porównywania między sobą jakości skalowania. W tym celu posłużymy się współczynnikiem STRESS opisanym wzorem:
+$$STRESS = \dfrac{\sqrt{\sum_{i,k} (d_{ik} - \widehat{d_{ik}})^2}}{\sqrt{\sum_{i,k} d_{ik}^2}},$$
+gdzie:
+
+* $d_{ik}$ to odległość między $i$-tym a $k$-tym obiektem w początkowych danych,
+* $\widehat{d_{ik}}$ to odległość między $i$-tym a $k$-tym obiektem po skalowaniu wielowymiarowym.
+
+Jeżeli chodzi o interpretację wartości powyższego współczynnika, to będziemy się trzymać standardowego podejścia, czyli:
+```{r, echo=FALSE}
+tibble(STRESS = c("powyżej 0,2", "0,1 – 0,2", "0,05 – 0,1", "0,02 – 0,05", "0 – 0,02", "0"),
+       Ocena = c("bardzo słabe odwzorowanie", "słabe odwzorowanie", "średnie odwzorowanie",
+                 "dobre odwzorowanie", "bardzo dobre odwzorowanie", "idealne odwzorowanie")) %>%
+  tabela(podpis = "Interpretacja współczynnika STRESS")
+```
+
+Z uwagi na to, że ciężko jest dotrzeć do dokładnych informacji, w jaki sposób w niektórych funkcjach w języku R obliczana jest miara STRESS, samemu stworzymy funkcję odpowiadającą za jej obliczanie.
+
+```{r}
+stress <- function(odleglosci, nowe_odleglosci) {
+  odleglosci <- as.matrix(odleglosci)
+  nowe_odleglosci <- as.matrix(nowe_odleglosci)
+  sqrt(sum((odleglosci - nowe_odleglosci)^2) / sum(odleglosci^2))
+}
+
+tabela_stress <- function(wartosc) {
+  tabela(data.frame(Współczynnik = "STRESS", Wartość = wartosc), cyfry = 4)
+}
+
+roznice_odleglosci <- function(punkty) {
+  abs(round(macierz_odl - as.matrix(dist(punkty)), 2))
+}
+
+mapa_roznic <- function(punkty) {
+  mapa_macierzy(roznice_odleglosci(punkty), "Różnice w odległościach pomiędzy poszczególnymi miastami",
+                "Różnica", limity = c(0, 5))
+}
+
+tabela_1d <- function(punkty, podpis) {
+  data.frame(Powiat = miasta, Wartosc = as.numeric(punkty)) %>%
+    arrange(Wartosc) %>%
+    tabela(podpis = podpis, col.names = c("Miasto", "Współrzędna"), wysokosc = "350px")
+}
+
+wykres_2d <- function(punkty, tytul) {
+  data.frame(Miasto = miasta, x = punkty[, 1], y = punkty[, 2]) %>%
+    ggplot(aes(x = x, y = y, label = Miasto)) +
+    geom_point(color = "#5fa8d3", size = 2.5) +
+    geom_text_repel(color = "gray50", size = 3.5, seed = 1) +
+    coord_equal() +
+    labs(title = tytul, x = NULL, y = NULL) +
+    theme_dynamic() +
+    tytul_wykresu()
+}
+
+uklad_3d <- function(wykres, tytul) {
+  wykres %>%
+    layout(
+      title = list(text = tytul, x = 0.5, y = 0.95, font = list(color = "gray")),
+      paper_bgcolor = "rgba(0,0,0,0)",
+      plot_bgcolor = "rgba(0,0,0,0)",
+      font = list(color = "gray"),
+      scene = list(xaxis = list(title = "X", gridcolor = "gray"),
+                   yaxis = list(title = "Y", gridcolor = "gray"),
+                   zaxis = list(title = "Z", gridcolor = "gray"))
+    )
+}
+
+wykres_3d <- function(punkty, tytul) {
+  plot_ly(x = punkty[, 1], y = punkty[, 2], z = punkty[, 3],
+          type = "scatter3d", mode = "markers+text", text = miasta,
+          marker = list(size = 3, color = "#5fa8d3"),
+          textfont = list(size = 9, color = "gray")) %>%
+    uklad_3d(tytul)
+}
+
+roznica <- function(macierz, a, b) liczba(macierz[a, b])
+```
+Teraz jesteśmy już gotowi do przeprowadzania skalowania wielowymiarowego. Jest to metoda analizy danych służąca do wizualizacji podobieństwa lub różnic między obiektami w przestrzeni o obniżonej liczbie wymiarów. Jej celem jest odwzorowanie odległości między parami obiektów w nowej przestrzeni, tak aby były one jak najbardziej zbliżone do oryginalnych. Algorytm MDS działa na podstawie macierzy odległości (lub podobieństw) między obiektami i minimalizuje funkcję celu, mierzącą różnicę między odległościami w obu przestrzeniach – w wersji klasycznej jednokrokowo, a w pozostałych wersjach iteracyjnie.
+
+Klasyczne MDS zastosowane do odległości euklidesowych daje dokładnie te same współrzędne co analiza głównych składowych (PCA). Natomiast metoda Sammona oraz skalowanie niemetryczne są metodami nieliniowymi, co odróżnia je od liniowych technik, takich jak PCA. Mogą być używane do wykrywania ukrytych wymiarów w danych, a także do wizualizacji ich struktury, np. na wykresach 2D. Istotną cechą MDS jest arbitralność orientacji osi, co oznacza, że można je dowolnie obracać bez zmiany zachowanych relacji między obiektami.
+
+W wersji metrycznej (metryczne MDS) metoda stara się zachować rzeczywiste odległości euklidesowe między obiektami, podczas gdy w wersji niemetrycznej skupia się na ich relacjach porządkowych. MDS jest szczególnie przydatny w badaniach, gdzie dane mają nieliniowy charakter lub gdy zależy nam na lepszym zrozumieniu lokalnych i globalnych zależności w zbiorze danych.
+
+Przeprowadzimy skalowania z wykorzystaniem trzech różnych technik, tj. klasycznego skalowania wielowymiarowego, metody skalowania Sammona oraz niemetrycznego skalowania wielowymiarowego, dla jednego, dwóch oraz trzech wymiarów. Następnie przedstawimy ich wyniki graficznie oraz ocenimy utratę informacji w procesie każdego z nich za pomocą wcześniej zdefiniowanej miary STRESS.
+
+## Klasyczne skalowanie wielowymiarowe
+
+Klasyczne skalowanie wielowymiarowe jest metodą jednokrokową. Na podstawie macierzy kwadratów odległości $D^{(2)}$ wyznacza macierz iloczynów skalarnych $B = -\tfrac{1}{2} J D^{(2)} J$, gdzie $J$ jest macierzą centrującą, a następnie szuka współrzędnych $X$ minimalizujących funkcję błędu (tzw. *strain*):
+$$
+S = \left\| B - XX^T \right\|^2.
+$$
+Rozwiązanie wyznaczają wektory własne macierzy $B$ odpowiadające jej największym wartościom własnym, dlatego wynik jest taki sam jak w analizie głównych składowych.
+
+### Jeden wymiar
+
+```{r}
+skalowanie_klasyczne_1 <- cmdscale(macierz_odl, k = 1)
+
+tabela_1d(skalowanie_klasyczne_1, "Współrzędne miast po klasycznym skalowaniu do 1 wymiaru")
+
+macierz_odl_klasyczne_1 <- dist(skalowanie_klasyczne_1)
+stress_klasyczne_1 <- stress(macierz_odl, macierz_odl_klasyczne_1)
+tabela_stress(stress_klasyczne_1)
+```
+Jak możemy zaobserwować, jakość naszego skalowania jest bardzo słaba, o czym świadczy wysoka wartość współczynnika STRESS. Ze względu na to interpretacja wyników nie ma większego sensu, ponieważ nie oddają one realnych zależności zawartych w danych.
+
+Jedyną rzeczą, jaką możemy jeszcze zrobić, będzie zbadanie różnic w odległościach między obiektami z początkowej macierzy odległości a tej stworzonej po przeprowadzeniu klasycznego skalowania wielowymiarowego do 1 wymiaru.
+```{r, fig.width=10, fig.height=8.5}
+mapa_roznic(skalowanie_klasyczne_1)
+```
+Jak możemy zauważyć, w szczególności zaburzone zostały odległości Łodzi, Olsztyna, Bydgoszczy, Szczecina oraz Rzeszowa od innych miast.
+
+### Dwa wymiary
+
+```{r, fig.width=9, fig.height=6}
+skalowanie_klasyczne_2 <- cmdscale(macierz_odl, k = 2)
+
+wykres_2d(skalowanie_klasyczne_2, "Klasyczne skalowanie wielowymiarowe dla 2 wymiarów")
+
+macierz_odl_klasyczne_2 <- dist(skalowanie_klasyczne_2)
+stress_klasyczne_2 <- stress(macierz_odl, macierz_odl_klasyczne_2)
+tabela_stress(stress_klasyczne_2)
+```
+W przypadku klasycznego skalowania wielowymiarowego przeprowadzonego dla dwóch wymiarów możemy zaobserwować znaczące polepszenie się wartości współczynnika STRESS. Jednak mimo takiej poprawy dalej jego wartość kwalifikuje nasze skalowanie jako bardzo słabe.
+
+Analogicznie jak w przypadku jednego wymiaru sprawdzimy jeszcze różnice w odległościach między obiektami po procedurze skalowania.
+```{r, fig.width=10, fig.height=8.5}
+mapa_roznic(skalowanie_klasyczne_2)
+```
+Tak jak w przypadku współczynnika STRESS, widoczna jest znacząca poprawa. Tutaj również możemy zidentyfikować miasta, których odległości od innych miast zostały najbardziej zaburzone. Są nimi niezmiennie Łódź, Szczecin, Bydgoszcz i Olsztyn, oraz nowy Lublin. Natomiast różnice w odległościach Rzeszowa znacząco się poprawiły po dodaniu dodatkowego wymiaru.
+
+### Trzy wymiary
+
+```{r}
+skalowanie_klasyczne_3 <- cmdscale(macierz_odl, k = 3)
+
+wykres_3d(skalowanie_klasyczne_3, "Klasyczne skalowanie wielowymiarowe dla 3 wymiarów")
+
+macierz_odl_klasyczne_3 <- dist(skalowanie_klasyczne_3)
+stress_klasyczne_3 <- stress(macierz_odl, macierz_odl_klasyczne_3)
+tabela_stress(stress_klasyczne_3)
+```
+W przypadku trzech wymiarów w końcu wartość współczynnika STRESS spadła poniżej wartości 0,2. Jest to dalej wynik słaby, ale w jego przypadku pokusimy się już o wyciągnięcie jakichś wniosków z reprezentacji graficznej miast.
+
+Od razu w oczy rzucają się miasta, które znacząco oddalone są od pozostałych, czyli Warszawa, Łódź, Rzeszów oraz Bydgoszcz. Dwa pierwsze pokrywałyby się z naszymi wstępnymi wnioskami wyciągniętymi na podstawie względnej macierzy odległości. Rzeszów oraz Bydgoszcz również zostały przez nas wstępnie zidentyfikowane jako miasta, które są potencjalnymi wartościami odstającymi. Podobnie jest zresztą z Sosnowcem oraz Poznaniem. Oprócz tego możemy zauważyć zachowanie największych oraz najmniejszych odległości między miastami, tj. odpowiednio Warszawa z Sosnowcem oraz Kielce z Toruniem. Warto też zwrócić uwagę na skupisko właśnie naokoło Kielc. Było ono przez nas wstępnie przewidywane na podstawie analizy macierzy odległości. Jednak na podstawie tego wykresu powinniśmy się skłaniać do podzielenia go na kilka mniejszych podgrup. Możemy zauważyć, że Radomowi najbliżej jest do Częstochowy, a Gdyni do Olsztyna. Pozostałe miasta w tej części wykresu charakteryzują już większe odległości. Natomiast drugie ze skupisk, czyli Kraków, Wrocław, Gdańsk i Katowice, również charakteryzuje mniejsze skupienie w grupie, w porównaniu do tego, co przewidywaliśmy.
+
+Klasycznie sprawdźmy jeszcze różnice w stosunku do początkowych odległości.
+```{r, fig.width=10, fig.height=8.5}
+mapa_roznic(skalowanie_klasyczne_3)
+```
+Możemy zaobserwować, że miastami, których odległości od innych najbardziej się zmieniły, były Gliwice oraz Olsztyn. Możliwe, że właśnie zmiany tych wartości spowodowały oddalenie się Gliwic od skupiska dookoła Kielc w takim stopniu, że po analizie wykresu skłanialiśmy się do wyrzucenia go właśnie z tej grupy. Mając to z tyłu głowy, nie powinniśmy zbyt pochopnie decydować o ich przynależności.
+
+## Metoda skalowania Sammona
+
+Metoda skalowania Sammona jest metodą iteracyjną, która minimalizuje błąd między oryginalnymi odległościami a odległościami w przestrzeni o mniejszej liczbie wymiarów, stosując inną funkcję błędu, zwaną funkcją Sammona:
+$$
+E = \frac{1} {\sum_{i<j}d_{ij}} \sum_{i<j} \frac{(d_{ij} - \widehat d_{ij})^2} {d_{ij}},
+$$
+gdzie:
+
+* $d_{ij}$ to odległość między $i$-tym a $j$-tym obiektem w początkowych danych,
+* $\widehat{d_{ij}}$ to odległość między $i$-tym a $j$-tym obiektem po skalowaniu wielowymiarowym.
+
+Koncentruje się ona na lepszym odwzorowaniu względnych odległości między punktami, z większym naciskiem na punkty bliskie siebie.
+
+### Jeden wymiar
+
+```{r}
+skalowanie_sammon_1 <- sammon(macierz_odl, k = 1, trace = FALSE)
+
+tabela_1d(skalowanie_sammon_1$points, "Współrzędne miast po skalowaniu Sammona do 1 wymiaru")
+
+macierz_odl_sammon_1 <- dist(skalowanie_sammon_1$points)
+stress_sammon_1 <- stress(macierz_odl, macierz_odl_sammon_1)
+tabela_stress(stress_sammon_1)
+```
+Tak jak w przypadku klasycznego skalowania wielowymiarowego, tak i w metodzie Sammona dla jednego wymiaru współczynnik STRESS ma zdecydowanie za dużą wartość, choć mniejszą. Z uwagi na to nie będziemy interpretować wyników.
+
+Natomiast możemy sprawdzić różnice w odległościach między miastami.
+```{r, fig.width=10, fig.height=8.5}
+mapa_roznic(skalowanie_sammon_1$points)
+```
+
+Porównywalnie do pierwszej techniki skalowania, miastami charakteryzującymi się największą różnicą między starymi a nowymi odległościami są: Łódź, Rzeszów, Olsztyn, Bydgoszcz, ale również doszły do nich Lublin, Gdynia oraz Gliwice.
+
+### Dwa wymiary
+
+```{r, fig.width=9, fig.height=6}
+skalowanie_sammon_2 <- sammon(macierz_odl, k = 2, trace = FALSE)
+
+wykres_2d(skalowanie_sammon_2$points, "Metoda skalowania Sammona dla 2 wymiarów")
+
+macierz_odl_sammon_2 <- dist(skalowanie_sammon_2$points)
+stress_sammon_2 <- stress(macierz_odl, macierz_odl_sammon_2)
+tabela_stress(stress_sammon_2)
+```
+W przypadku 2 wymiarów również widzimy znaczną poprawę w wartości współczynnika STRESS. Jest ona na tyle duża, że odwołując się do naszego podejścia interpretacyjnego, możemy już zakwalifikować to skalowanie do lepszego poziomu. Co prawda dalej jest ono słabe, ale już możemy pokusić się o wyciągnięcie z niego jakichś wniosków. Oczywiście skorygujemy to o różnice w odległości od stanu początkowego.
+
+Na pierwszy rzut oka oczywiście widzimy Warszawę jako najbardziej oddalone miasto od reszty. Jeżeli chodzi o skupienia, to niezmiennie Kraków, Gdańsk, Wrocław oraz Katowice są dość blisko siebie. Tak samo zresztą jak Toruń i Kielce, Częstochowa i Radom oraz Gdynia i Olsztyn. Niezmiennie takie miasta jak Rzeszów, Łódź, Sosnowiec oraz Poznań są w mniejszym niż Warszawa, ale jednak znaczącym, stopniu oddalone od innych.
+```{r, fig.width=10, fig.height=8.5}
+mapa_roznic(skalowanie_sammon_2$points)
+```
+
+Jeżeli chodzi o różnice w odległościach, to możemy zauważyć, że w tym przypadku ponownie Gliwice, Lublin oraz Łódź mają kilka znaczących różnic. Ciekawe jest to, że właśnie różnice w odległościach między Lublinem a dwoma pozostałymi miastami są największymi wartościami w macierzy. Może to oznaczać, że w rzeczywistości Lublin może znajdować się bliżej grupy Toruń – Kielce lub Białegostoku, ale oczywiście nie możemy jasno tego stwierdzić.
+
+### Trzy wymiary
+
+```{r}
+skalowanie_sammon_3 <- sammon(macierz_odl, k = 3, trace = FALSE)
+
+wykres_3d(skalowanie_sammon_3$points, "Metoda skalowania Sammona dla 3 wymiarów")
+
+macierz_odl_sammon_3 <- dist(skalowanie_sammon_3$points)
+stress_sammon_3 <- stress(macierz_odl, macierz_odl_sammon_3)
+tabela_stress(stress_sammon_3)
+```
+Jak możemy zaobserwować, metoda skalowania Sammona do 3 wymiarów odznacza się najlepszą wartością współczynnika STRESS ze wszystkich. Jego poziom pozwala nam stwierdzić po raz pierwszy, że nasze skalowanie jest średnie.
+
+Oczywiście tak jak w przypadku innych interpretacji możemy zauważyć, że Warszawa, Łódź, Rzeszów, Poznań, Bydgoszcz oraz Sosnowiec znacząco odbiegają od reszty. Co ciekawe, patrząc na ten wykres, możemy zauważyć, że ogólnie odległości między miastami się powiększyły. Większość grup znacząco się rozjechała. Niezmiennie jednak najbliżej jest Kielcom do Torunia. Natomiast w przypadku pozostałych grup, takich jak grupa wokół Krakowa, Częstochowa i Radom oraz Gdynia i Olsztyn, możemy zauważyć znaczne zwiększenie się odległości w porównaniu do klasycznego skalowania wielowymiarowego.
+```{r, fig.width=10, fig.height=8.5}
+mapa_roznic(skalowanie_sammon_3$points)
+```
+Niezmiennie Gliwice są problematyczne, ponieważ 3 największe wartości w macierzy to właśnie różnica w ich odległości od Łodzi, Szczecina oraz Olsztyna. Możemy jednak zauważyć, że wprowadzenie kolejnego wymiaru znacząco poprawiło jakość nowych odległości Lublina, które to wcześniej były największe. Podobnie stało się z Łodzią, ale w jej przypadku dalej występuje jedna duża różnica z wcześniej już wspomnianymi Gliwicami.
+
+## Niemetryczne skalowanie wielowymiarowe
+
+Jest to niemetryczne MDS, które opiera się na dopasowaniu rang odległości, minimalizując funkcję tzw. stresu Kruskala:
+$$S = \sqrt{\dfrac{\sum_{i<j} (\widehat{d_{ij}} - \delta_{ij})^2}{\sum_{i<j} \widehat{d_{ij}}^2}},$$
+gdzie:
+
+* $\widehat{d_{ij}}$ to odległość między $i$-tym a $j$-tym obiektem po skalowaniu wielowymiarowym,
+* $\delta_{ij} = f(d_{ij})$ to wartości otrzymane z odległości początkowych $d_{ij}$ za pomocą monotonicznej funkcji $f$, dopasowanej tak, aby jak najlepiej odpowiadały odległościom po skalowaniu.
+
+Zamiast odwzorowywać dokładne odległości, optymalizuje ono relacje porządkowe (rangi odległości). Oznacza to również, że skala otrzymanej konfiguracji jest dowolna, ponieważ jej powiększenie lub pomniejszenie nie zmienia kolejności odległości. Aby porównanie wartości STRESS z pozostałymi metodami było uczciwe, przemnożymy więc otrzymane współrzędne przez stałą
+$$b = \dfrac{\sum_{i,k} d_{ik} \widehat{d_{ik}}}{\sum_{i,k} \widehat{d_{ik}}^2},$$
+która najlepiej dopasowuje skalę konfiguracji do odległości początkowych.
+
+```{r}
+dopasuj_skale <- function(punkty) {
+  nowe <- as.matrix(dist(punkty))
+  punkty * sum(macierz_odl * nowe) / sum(nowe^2)
+}
+```
+
+### Jeden wymiar
+
+```{r}
+skalowanie_niemetryczne_1 <- isoMDS(macierz_odl, k = 1, trace = FALSE)
+punkty_niemetryczne_1 <- dopasuj_skale(skalowanie_niemetryczne_1$points)
+
+tabela_1d(punkty_niemetryczne_1, "Współrzędne miast po niemetrycznym skalowaniu do 1 wymiaru")
+
+macierz_odl_niemetryczne_1 <- dist(punkty_niemetryczne_1)
+stress_niemetryczne_1 <- stress(macierz_odl, macierz_odl_niemetryczne_1)
+tabela_stress(stress_niemetryczne_1)
+```
+W przypadku skalowania niemetrycznego do jednego wymiaru wartość STRESS wynosi `r liczba(stress_niemetryczne_1)`. Jest więc niższa niż w klasycznym skalowaniu (`r liczba(stress_klasyczne_1)`), ale wyższa niż w metodzie Sammona (`r liczba(stress_sammon_1)`), i nadal nie pozwala na jakąkolwiek interpretację.
+```{r, fig.width=10, fig.height=8.5}
+roznice_niemetryczne_1 <- roznice_odleglosci(punkty_niemetryczne_1)
+mapa_roznic(punkty_niemetryczne_1)
+```
+
+Ciekawym jest fakt, że obok odległości Łodzi najbardziej zniekształcone zostały odległości Warszawy, czyli miasta najbardziej odstającego od reszty. Największe różnice dotyczą jej oddalenia od Sosnowca (`r roznica(roznice_niemetryczne_1, "Warszawa", "Sosnowiec")`) i Radomia (`r roznica(roznice_niemetryczne_1, "Warszawa", "Radom")`). Skalowanie niemetryczne zachowuje bowiem jedynie kolejność odległości, przez co największe z nich mogą zostać wyraźnie zawyżone. Oprócz tego wartości oddalenia Lublina, Olsztyna oraz Gliwic również zostały zaburzone w znacznym stopniu.
+
+### Dwa wymiary
+
+```{r, fig.width=9, fig.height=6}
+skalowanie_niemetryczne_2 <- isoMDS(macierz_odl, k = 2, trace = FALSE)
+punkty_niemetryczne_2 <- dopasuj_skale(skalowanie_niemetryczne_2$points)
+
+wykres_2d(punkty_niemetryczne_2, "Niemetryczne skalowanie wielowymiarowe dla 2 wymiarów")
+
+macierz_odl_niemetryczne_2 <- dist(punkty_niemetryczne_2)
+stress_niemetryczne_2 <- stress(macierz_odl, macierz_odl_niemetryczne_2)
+tabela_stress(stress_niemetryczne_2)
+```
+
+Dodanie drugiego wymiaru znacząco poprawiło jakość skalowania (STRESS = `r liczba(stress_niemetryczne_2)`), ale nadal nie na tyle, abyśmy mogli je interpretować, choć wartość jest już bliska granicy 0,2. Skalowanie niemetryczne radzi sobie przy tym wyraźnie lepiej od klasycznego (`r liczba(stress_klasyczne_2)`), ale gorzej od metody Sammona (`r liczba(stress_sammon_2)`).
+
+```{r, fig.width=10, fig.height=8.5}
+roznice_niemetryczne_2 <- roznice_odleglosci(punkty_niemetryczne_2)
+mapa_roznic(punkty_niemetryczne_2)
+```
+
+Tak jak w przypadku 1 wymiaru najbardziej problematyczne okazały się Warszawa, Lublin oraz Gliwice. Największe wartości w macierzy dotyczą par Lublin – Gliwice (`r roznica(roznice_niemetryczne_2, "Lublin", "Gliwice")`) oraz Łódź – Lublin (`r roznica(roznice_niemetryczne_2, "Łódź", "Lublin")`), a w przypadku Warszawy jej oddalenia od Sosnowca (`r roznica(roznice_niemetryczne_2, "Warszawa", "Sosnowiec")`) i Białegostoku (`r roznica(roznice_niemetryczne_2, "Warszawa", "Białystok")`). Do tego grona dołączyły jeszcze Szczecin oraz Olsztyn, ale za to zniekształcenia odległości Bydgoszczy w znacznym stopniu się poprawiły. Wyjątek stanowi jej oddalenie od Olsztyna (`r roznica(roznice_niemetryczne_2, "Bydgoszcz", "Olsztyn")`).
+
+### Trzy wymiary
+
+```{r}
+skalowanie_niemetryczne_3 <- isoMDS(macierz_odl, k = 3, trace = FALSE)
+punkty_niemetryczne_3 <- dopasuj_skale(skalowanie_niemetryczne_3$points)
+
+wykres_3d(punkty_niemetryczne_3, "Niemetryczne skalowanie wielowymiarowe dla 3 wymiarów")
+
+macierz_odl_niemetryczne_3 <- dist(punkty_niemetryczne_3)
+stress_niemetryczne_3 <- stress(macierz_odl, macierz_odl_niemetryczne_3)
+tabela_stress(stress_niemetryczne_3)
+
+stosunek_odleglosci_3 <- mean(macierz_odl_niemetryczne_3) / mean(macierz_odl_klasyczne_3)
+```
+Wartość STRESS (`r liczba(stress_niemetryczne_3)`) klasyfikuje nasze skalowanie jako słabe, ale wyraźnie lepsze od klasycznego skalowania wielowymiarowego do 3 wymiarów (`r liczba(stress_klasyczne_3)`). Podobnie jak przy mniejszej liczbie wymiarów skalowanie niemetryczne wypada więc lepiej od klasycznego, a gorzej od metody Sammona.
+
+Wyniki skalowania niemetrycznego na pierwszy rzut oka w dużym stopniu przypominają wyniki skalowania klasycznego, od którego algorytm rozpoczyna obliczenia. Odległości między obiektami są średnio o około `r round(100 * (stosunek_odleglosci_3 - 1))`% większe.
+
+```{r, fig.width=10, fig.height=8.5}
+roznice_niemetryczne_3 <- roznice_odleglosci(punkty_niemetryczne_3)
+mapa_roznic(punkty_niemetryczne_3)
+```
+
+Jeżeli chodzi o zaburzenia w pojedynczych odległościach, to najbardziej problematyczne są Warszawa, której największa różnica dotyczy oddalenia od Sosnowca (`r roznica(roznice_niemetryczne_3, "Warszawa", "Sosnowiec")`), oraz niezmiennie Gliwice, przede wszystkim w parze ze Szczecinem (`r roznica(roznice_niemetryczne_3, "Szczecin", "Gliwice")`). Oprócz tego odległość między Wrocławiem a Katowicami (`r roznica(roznice_niemetryczne_3, "Wrocław", "Katowice")`) również miała wysoki wpływ na wartość współczynnika STRESS.
+
+# Podsumowanie
+
+Na końcu sprawdźmy, jak zachowywały się wartości współczynników STRESS dla różnych technik skalowania wielowymiarowego z uwzględnieniem liczby wymiarów.
+
+```{r, fig.width=9, fig.height=5.5}
+porownanie <- data.frame(
+  Technika = factor(rep(c("Klasyczne", "Sammon", "Niemetryczne"), each = 3), levels = names(kolory_technik)),
+  Wymiary = rep(1:3, times = 3),
+  STRESS = c(stress_klasyczne_1, stress_klasyczne_2, stress_klasyczne_3,
+             stress_sammon_1, stress_sammon_2, stress_sammon_3,
+             stress_niemetryczne_1, stress_niemetryczne_2, stress_niemetryczne_3)
+)
+
+ggplot(porownanie, aes(x = Wymiary, y = STRESS, color = Technika)) +
+  geom_hline(yintercept = c(0.1, 0.2), linetype = "dashed", color = "gray50") +
+  geom_line(linewidth = 1) +
+  geom_point(size = 3) +
+  scale_color_manual(values = kolory_technik) +
+  scale_x_continuous(breaks = 1:3) +
+  labs(title = "Porównanie wartości STRESS",
+       subtitle = "Linie przerywane oznaczają progi 0,1 i 0,2",
+       x = "Liczba wymiarów", y = "Wartość STRESS") +
+  theme_dynamic() +
+  tytul_wykresu()
+
+porownanie %>%
+  pivot_wider(names_from = Wymiary, values_from = STRESS, names_prefix = "Wymiary: ") %>%
+  tabela(podpis = "Wartości STRESS", cyfry = 4)
+
+przewaga_niemetrycznego <- c(stress_klasyczne_1 - stress_niemetryczne_1,
+                             stress_klasyczne_2 - stress_niemetryczne_2,
+                             stress_klasyczne_3 - stress_niemetryczne_3)
+```
+
+Jak możemy zaobserwować, zdecydowanie najlepszą techniką skalowania wielowymiarowego dla naszych danych jest metoda Sammona. Osiągała ona najlepsze wartości współczynnika STRESS konsekwentnie dla każdej liczby wymiarów i to właśnie ona dla 3 wymiarów jako jedyna osiągnęła jakość dopasowania poniżej wartości 0,1. Skalowanie niemetryczne, po dopasowaniu skali, w każdym przypadku wypadało lepiej od klasycznego, a różnica wynosiła od `r liczba(min(przewaga_niemetrycznego), 3)` do `r liczba(max(przewaga_niemetrycznego), 3)`. Warto pamiętać, że miara STRESS ocenia odwzorowanie rzeczywistych odległości, a właśnie to jest celem metody Sammona, natomiast skalowanie niemetryczne dba przede wszystkim o ich kolejność.
+
+Przejdźmy jeszcze do porównania efektów skalowania dla 1, 2 i 3 wymiarów. Porównywanie współrzędnych otrzymanych różnymi metodami ma sens tylko wtedy, gdy osie mają tę samą orientację. Metoda Sammona i skalowanie niemetryczne rozpoczynają obliczenia od rozwiązania klasycznego, dlatego ich osie pokrywają się z osiami skalowania klasycznego.
+
+```{r}
+korelacje_osi <- c(
+  diag(cor(skalowanie_klasyczne_1, skalowanie_sammon_1$points)), diag(cor(skalowanie_klasyczne_1, punkty_niemetryczne_1)),
+  diag(cor(skalowanie_klasyczne_2, skalowanie_sammon_2$points)), diag(cor(skalowanie_klasyczne_2, punkty_niemetryczne_2)),
+  diag(cor(skalowanie_klasyczne_3, skalowanie_sammon_3$points)), diag(cor(skalowanie_klasyczne_3, punkty_niemetryczne_3))
+)
+```
+
+Potwierdza to korelacja odpowiadających sobie współrzędnych, która w żadnym przypadku nie spada poniżej `r liczba(min(korelacje_osi))`. W przypadku porównywania między sobą wyników dla obiektów jednowymiarowych zdecydujemy się na obliczenie odchylenia standardowego ze wszystkich trzech wartości, czyli dla klasycznego skalowania wielowymiarowego, metody skalowania Sammona oraz niemetrycznego skalowania wielowymiarowego. Użyjemy właśnie tej statystyki opisowej ze względu na to, że badamy współrzędne punktów na tej samej płaszczyźnie, a więc skala wszystkich wartości będzie taka sama.
+
+```{r}
+wspolna_tabela <- data.frame(
+  Powiat = miasta,
+  Niemetryczne = as.numeric(punkty_niemetryczne_1),
+  Sammon = as.numeric(skalowanie_sammon_1$points),
+  Klasyczne = as.numeric(skalowanie_klasyczne_1)
+)
+wspolna_tabela$`Odchylenie stand.` <- apply(wspolna_tabela[, c("Niemetryczne", "Sammon", "Klasyczne")], 1, sd)
+wspolna_tabela$Najdalej <- c("Niemetryczne", "Sammon", "Klasyczne")[
+  apply(abs(wspolna_tabela[, c("Niemetryczne", "Sammon", "Klasyczne")]), 1, which.max)]
+
+wspolna_tabela <- wspolna_tabela[order(wspolna_tabela$`Odchylenie stand.`, decreasing = TRUE), ]
+rownames(wspolna_tabela) <- NULL
+
+wspolna_tabela %>%
+  dplyr::select(-Najdalej) %>%
+  tabela(podpis = "Porównanie współrzędnych po skalowaniu do 1 wymiaru", col.names = c("Miasto", "Niemetryczne", "Sammon", "Klasyczne", "Odchylenie stand."))
+
+wyjatki_sammon <- wspolna_tabela$Powiat[wspolna_tabela$Najdalej == "Niemetryczne"]
+```
+
+Jak możemy zauważyć, najbardziej różni się położenie Warszawy (odchylenie standardowe `r liczba(wspolna_tabela$"Odchylenie stand."[1])`). Na kolejnych miejscach są `r wspolna_tabela$Powiat[2]` i `r wspolna_tabela$Powiat[3]` (ok. `r liczba(mean(wspolna_tabela$"Odchylenie stand."[2:3]), 1)`), a najmniej różnią się `r wymien(rev(tail(wspolna_tabela$Powiat, 3)))`, dla których odchylenie standardowe nie przekracza `r liczba(max(tail(wspolna_tabela$"Odchylenie stand.", 3)))`. W większości przypadków to metoda Sammona umieszcza miasta najdalej od środka. Najdalej odsuwa je skalowanie niemetryczne tylko w przypadku miast: `r paste(wyjatki_sammon, collapse = ", ")`.
+
+Sprawdźmy teraz, jak to wyglądało dla dwóch wymiarów.
+
+```{r, fig.width=10, fig.height=7}
+punkty_2d <- bind_rows(
+  data.frame(Miasto = miasta, Technika = "Klasyczne", x = skalowanie_klasyczne_2[, 1], y = skalowanie_klasyczne_2[, 2]),
+  data.frame(Miasto = miasta, Technika = "Sammon", x = skalowanie_sammon_2$points[, 1], y = skalowanie_sammon_2$points[, 2]),
+  data.frame(Miasto = miasta, Technika = "Niemetryczne", x = punkty_niemetryczne_2[, 1], y = punkty_niemetryczne_2[, 2])
+) %>%
+  mutate(Technika = factor(Technika, levels = names(kolory_technik)))
+
+ggplot(punkty_2d, aes(x = x, y = y)) +
+  geom_polygon(aes(group = Miasto), fill = NA, color = "gray50", alpha = 0.5, linewidth = 0.3) +
+  geom_point(aes(color = Technika), size = 2.5) +
+  geom_text_repel(data = filter(punkty_2d, Technika == "Klasyczne"), aes(label = Miasto),
+                  color = "gray50", size = 3.2, seed = 1) +
+  scale_color_manual(values = kolory_technik) +
+  coord_equal() +
+  labs(title = "Różnice w położeniu obiektów w 2 wymiarach",
+       subtitle = "Podpisy przy punktach skalowania klasycznego",
+       x = NULL, y = NULL, color = "Technika") +
+  theme_dynamic() +
+  tytul_wykresu() +
+  theme(legend.position = "bottom")
+
+przesuniecie <- function(a, b) sqrt(rowSums((as.matrix(a) - as.matrix(b))^2))
+
+roznice_2d <- data.frame(
+  Miasto = miasta,
+  Sammon = przesuniecie(skalowanie_sammon_2$points, skalowanie_klasyczne_2),
+  Niemetryczne = przesuniecie(punkty_niemetryczne_2, skalowanie_klasyczne_2),
+  Sammon_Niemetryczne = przesuniecie(skalowanie_sammon_2$points, punkty_niemetryczne_2)
+) %>%
+  mutate(Srednio = (Sammon + Niemetryczne + Sammon_Niemetryczne) / 3)
+
+najwiecej <- function(df, kolumna, n) df$Miasto[order(df[[kolumna]], decreasing = TRUE)][1:n]
+najmniej <- function(df, kolumna, n) df$Miasto[order(df[[kolumna]])][1:n]
+```
+
+Jak możemy zaobserwować, w przypadku metody skalowania Sammona dalsze położenie niż w pozostałych technikach mają przede wszystkim `r wymien(najwiecej(roznice_2d, "Sammon", 4))`, natomiast w przypadku skalowania niemetrycznego najbardziej przesunięta jest `r najwiecej(roznice_2d, "Niemetryczne", 1)`. Za to obiekty, których umiejscowienie różni się w sposób minimalny, to `r wymien(najmniej(roznice_2d, "Srednio", 4))`. Pokrywa się to ze skalowaniem do 1 wymiaru jedynie w przypadku Warszawy.
+
+Zobaczmy już ostatnią badaną przez nas, bo możliwą do interpretacji, liczbę wymiarów.
+```{r}
+dodaj_technike <- function(wykres, punkty, technika) {
+  add_trace(wykres,
+            x = punkty[, 1], y = punkty[, 2], z = punkty[, 3],
+            type = "scatter3d", mode = "markers+text", text = miasta,
+            marker = list(size = 3, color = kolory_technik[[technika]]),
+            textfont = list(size = 8, color = kolory_technik[[technika]]),
+            name = technika)
+}
+
+plot_ly() %>%
+  dodaj_technike(punkty_niemetryczne_3, "Niemetryczne") %>%
+  dodaj_technike(skalowanie_sammon_3$points, "Sammon") %>%
+  dodaj_technike(skalowanie_klasyczne_3, "Klasyczne") %>%
+  uklad_3d("Różnice w położeniu obiektów w 3 wymiarach") %>%
+  layout(legend = list(x = 0.8, y = 0.95, title = list(text = "Techniki")))
+
+roznice_3d <- data.frame(
+  Miasto = miasta,
+  Sammon = przesuniecie(skalowanie_sammon_3$points, skalowanie_klasyczne_3),
+  Niemetryczne = przesuniecie(punkty_niemetryczne_3, skalowanie_klasyczne_3),
+  Sammon_Niemetryczne = przesuniecie(skalowanie_sammon_3$points, punkty_niemetryczne_3)
+) %>%
+  mutate(Srednio = (Sammon + Niemetryczne + Sammon_Niemetryczne) / 3)
+```
+
+Jak możemy zauważyć, zdecydowanie najbardziej różni się umiejscowienie `r ifelse(najwiecej(roznice_3d, "Srednio", 1) == "Warszawa", "Warszawy", najwiecej(roznice_3d, "Srednio", 1))`, przesuniętej zarówno w metodzie Sammona, jak i w skalowaniu niemetrycznym. Warto jeszcze zwrócić uwagę na `r wymien(najwiecej(roznice_3d, "Srednio", 3)[2:3])`, których różnice w położeniu też są relatywnie duże. Mniejsze, ale wciąż zauważalne różnice dotyczą też takich miast jak `r wymien(najwiecej(roznice_3d, "Srednio", 5)[4:5])`.
+
+Podsumowując, śmiało możemy stwierdzić, że metoda skalowania Sammona daje nam najbardziej odległe wyniki od pozostałych metod, ale współczynnik STRESS świadczy o tym, że to właśnie to skalowanie jest najlepsze dla naszych danych. Dziwić też nie powinny niewielkie różnice między pozycjonowaniem punktów po niemetrycznym skalowaniu oraz klasycznym skalowaniu, ponieważ skalowanie niemetryczne rozpoczyna obliczenia właśnie od rozwiązania klasycznego, a następnie jedynie je koryguje.
