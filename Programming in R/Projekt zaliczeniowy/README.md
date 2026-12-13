@@ -4,8 +4,8 @@ An interactive R Shiny dashboard that groups stocks by how similarly their price
 
 The app's interface is in Polish.
 
-<!-- SCREENSHOT 1: whole app right after launch (all 8 stocks checked, method "Complete", 3 clusters). Browser window about 1440 px wide. Save as docs/screenshots/dashboard.png -->
-![Dashboard](docs/screenshots/dashboard.png)
+<img width="1362" height="611" alt="image" src="https://github.com/user-attachments/assets/75500ec0-4a67-4ba2-9c31-a14b7ce44b2c" />
+
 
 ## Features
 
@@ -18,8 +18,8 @@ The app's interface is in Polish.
 - **Cluster chart**: prices indexed to 100 on the first trading day of 2022. Stocks in the selected group are coloured and the rest are shown in grey for context.
 - Dark theme built with `bslib` (Bootstrap 5).
 
-<!-- SCREENSHOT 2: bottom row of the app (table "Przydział spółek do grup" + chart "Kurs spółek z grupy") with "Grupa 2" selected in the dropdown. Save as docs/screenshots/groups.png -->
-![Cluster table and chart](docs/screenshots/groups.png)
+<img width="1205" height="247" alt="image" src="https://github.com/user-attachments/assets/471dbe37-2167-4662-af24-69c076a6c907" />
+
 
 ## Method
 
@@ -31,8 +31,8 @@ The app's interface is in Polish.
 4. NbClust evaluates *k* = 2 … *n* − 1 with the same distance matrix. Each index votes for one *k*.
 5. The silhouette width (`cluster::silhouette`) measures how well the stocks fit their assigned groups.
 
-<!-- SCREENSHOT 3 (optional): switch the method to "Ward D2" and set 4 clusters, then take a screenshot of the "Dendrogram" card only. Save as docs/screenshots/dendrogram.png -->
-![Dendrogram](docs/screenshots/dendrogram.png)
+<img width="686" height="200" alt="image" src="https://github.com/user-attachments/assets/b31fd9da-b758-4c04-aa8f-2f764d87b10c" />
+
 
 ## Data
 
