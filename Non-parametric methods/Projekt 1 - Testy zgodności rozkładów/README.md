@@ -1,6 +1,6 @@
 # Project 1: Goodness-of-fit tests – simulation studies
 
-[View the full interactive HTML report](https://wwapp7.github.io/Undergraduate-projects/Non-parametric%20methods/Projekt%201%20-%20Testy%20zgodnos%CC%81ci%20rozk%C5%82ado%CC%81w/Testy-zgodnosci-rozkladow.html)
+[View the full interactive HTML report](https://wwapp7.github.io/Undergraduate-projects/Non-parametric%20methods/Projekt%201%20-%20Testy%20zgodno%C5%9Bci%20rozk%C5%82ad%C3%B3w/Testy-zgodnosci-rozkladow.html)
 
 A set of Monte Carlo simulation studies in R Markdown. It compares the power and the type I error of normality tests, the chi-squared goodness-of-fit test and the two-sample Kolmogorov–Smirnov test.
 
