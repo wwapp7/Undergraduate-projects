@@ -8,7 +8,7 @@ The reports are written in Polish.
 
 | | Project | Tests | Report |
 |---|---|---|---|
-| 1 | [Goodness-of-fit tests](Projekt%201%20-%20Testy%20zgodnos%CC%81ci%20rozk%C5%82ado%CC%81w/) | Shapiro–Wilk, Kolmogorov, Lilliefors, Anderson–Darling, Jarque–Bera, chi-squared, two-sample Kolmogorov–Smirnov | [View report](https://wwapp7.github.io/Undergraduate-projects/Non-parametric%20methods/Projekt%201%20-%20Testy%20zgodno%C5%9Bci%20rozk%C5%82ad%C3%B3w/Testy-zgodnosci-rozkladow.html) |
+| 1 | [Goodness-of-fit tests]([Projekt%201%20-%20Testy%20zgodnos%CC%81ci%20rozk%C5%82ado%CC%81w/](https://github.com/wwapp7/Undergraduate-projects/tree/main/Non-parametric%20methods/Projekt%201%20-%20Testy%20zgodno%C5%9Bci%20rozk%C5%82ad%C3%B3w)) | Shapiro–Wilk, Kolmogorov, Lilliefors, Anderson–Darling, Jarque–Bera, chi-squared, two-sample Kolmogorov–Smirnov | [View report](https://wwapp7.github.io/Undergraduate-projects/Non-parametric%20methods/Projekt%201%20-%20Testy%20zgodno%C5%9Bci%20rozk%C5%82ad%C3%B3w/Testy-zgodnosci-rozkladow.html) |
 | 2 | [Two-sample and correlation tests](Projekt%202%20-%20Testy%20dla%20dwo%CC%81ch%20pro%CC%81b%20i%20testy%20korelacji/) | Welch's t-test, Mann–Whitney, Pearson and Spearman correlation tests | [View report](https://wwapp7.github.io/Undergraduate-projects/Non-parametric%20methods/Projekt%202%20-%20Testy%20dla%20dwo%CC%81ch%20pro%CC%81b%20i%20testy%20korelacji/Testy-dla-dwoch-prob-i-korelacji.html) |
 
 ### Project 1: Goodness-of-fit tests
