@@ -1,0 +1,519 @@
+---
+title: "Porządkowanie liniowe oraz analiza skupień"
+author: "Wiktor Wójcik"
+date: "2024-10-24"
+output:
+  rmdformats::downcute:
+    toc_depth: 3
+    df_print: paged
+    code_folding: hide
+    dev: "svglite"
+    mathjax: null
+    pandoc_args: ["--mathml"]
+    version: 5
+    bootswatch: flatly
+---
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+knitr::opts_chunk$set(warning = FALSE, message = FALSE)
+knitr::opts_chunk$set(dev = 'svglite', dev.args = list(bg = "transparent"))
+options(knitr.kable.NA = "–")
+```
+```{css, echo=FALSE}
+h1 {
+  text-align: center;
+}
+
+h4 {
+  text-align: right;
+}
+
+math {
+  font-size: 1.15em;
+}
+
+:root, body, * {
+  scrollbar-color:
+    color-mix(in srgb, var(--text-color) 40%, transparent)
+    var(--page-background) !important;
+
+  scrollbar-width: thin !important;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--page-background);
+}
+
+::-webkit-scrollbar-thumb {
+  background-color:
+    color-mix(in srgb, var(--text-color) 40%, transparent);
+
+  border-radius: 5px;
+  border: 2px solid var(--page-background);
+}
+
+::-webkit-scrollbar-corner {
+  background: var(--page-background);
+}
+```
+```{r, echo=FALSE}
+library(readxl)
+library(dplyr)
+library(tidyr)
+library(ggplot2)
+library(psych)
+library(knitr)
+library(kableExtra)
+library(dbscan)
+
+theme_dynamic <- function() {
+  theme_minimal(base_size = 12) +
+    theme(
+      plot.title = element_text(color = "gray50"),
+      plot.subtitle = element_text(color = "gray50"),
+      axis.title = element_text(color = "gray50"),
+      axis.text = element_text(color = "gray50"),
+      axis.text.x = element_text(color = "gray50"),
+      strip.text = element_text(color = "gray50"),
+      legend.title = element_text(color = "gray50"),
+      legend.text = element_text(color = "gray50"),
+      plot.background = element_rect(fill = "transparent", color = NA),
+      panel.background = element_rect(fill = "transparent", color = NA),
+      legend.background = element_rect(fill = "transparent", color = NA),
+      panel.grid.major = element_blank(),
+      panel.grid.minor = element_line(color = "gray50")
+    )
+}
+
+tytul_wykresu <- function() {
+  theme(plot.title = element_text(size = 14, face = "bold", hjust = 0.5),
+        plot.subtitle = element_text(hjust = 0.5))
+}
+
+tabela <- function(df, podpis = NULL, cyfry = 2, wysokosc = NULL, ...) {
+  wynik <- kbl(df,
+               format = "html",
+               digits = cyfry,
+               align = "c",
+               escape = FALSE,
+               caption = if (!is.null(podpis)) paste0("<div style='text-align:center;'>", podpis, "</div>"),
+               ...) %>%
+    kable_styling(full_width = TRUE, position = "center") %>%
+    row_spec(0, bold = TRUE, color = "white", background = "black")
+  if (nrow(df) > 0) {
+    wynik <- row_spec(wynik, seq_len(nrow(df)), color = "var(--text-color)", background = "var(--background-color)")
+  }
+  if (!is.null(wysokosc)) {
+    wynik <- scroll_box(wynik, width = "100%", height = wysokosc)
+  }
+  wynik
+}
+
+liczba <- function(x, cyfry = 2) {
+  format(round(x, cyfry), decimal.mark = ",", nsmall = cyfry)
+}
+
+mapa_korelacji <- function(macierz, tytul) {
+  as.data.frame(as.table(macierz)) %>%
+    rename(Zmienna1 = Var1, Zmienna2 = Var2, Korelacja = Freq) %>%
+    filter(as.integer(Zmienna1) > as.integer(Zmienna2)) %>%
+    ggplot(aes(x = Zmienna2, y = Zmienna1, fill = Korelacja)) +
+    geom_tile(color = "white") +
+    geom_text(aes(label = sprintf("%.2f", Korelacja)), color = "white", fontface = "bold") +
+    scale_fill_gradient2(low = "#b2182b", mid = "lightblue", high = "darkblue", midpoint = 0, limits = c(-1, 1)) +
+    labs(title = tytul, x = NULL, y = NULL, fill = "Korelacja") +
+    theme_dynamic() +
+    tytul_wykresu() +
+    theme(axis.text.x = element_text(angle = 45, hjust = 1))
+}
+
+wykresy_pudelkowe <- function(df) {
+  df %>%
+    pivot_longer(-Powiat, names_to = "Zmienna", values_to = "Wartość") %>%
+    ggplot(aes(x = "", y = Wartość)) +
+    geom_boxplot(fill = "lightblue", color = "gray50", outlier.color = "#b2182b", outlier.size = 2) +
+    facet_wrap(~ Zmienna, scales = "free_y", nrow = 2, ncol = 5) +
+    labs(x = NULL, y = "Wartość") +
+    theme_dynamic()
+}
+
+ranking <- function(wynik, nazwa_kolumny) {
+  tibble(Powiat = miasta, Wynik = wynik) %>%
+    arrange(desc(Wynik)) %>%
+    mutate(Miejsce = row_number(), .before = 1) %>%
+    rename(!!nazwa_kolumny := Wynik)
+}
+```
+
+# Wstęp
+Projekt ma na celu porównanie atrakcyjności rynków pracy w 20 największych miastach w Polsce (pod względem ludności). Dane zostały pobrane z [Banku Danych Lokalnych GUS-u](https://bdl.stat.gov.pl/bdl/start). W badaniu zostaną uwzględnione dane pochodzące z 2022 r.
+```{r}
+dane <- read_excel("data/dane.xlsx") %>%
+  mutate(Powiat = sub("^Powiat m\\. (st\\. )?", "", Powiat))
+
+dane_oryginalne <- dane
+miasta <- dane$Powiat
+
+tabela(dane, podpis = "Dane wejściowe", wysokosc = "350px")
+```
+
+## Przedstawienie danych
+W próbie odpowiedzenia na pytanie, związane z atrakcyjnością rynków pracy, uwzględnimy 12 zmiennych podzielonych na stymulanty oraz destymulanty.
+```{r, echo=FALSE}
+tibble(
+  Zmienna = c("<i>bezrobotni</i>", "<i>poszkodowani</i>", "<i>podmiotyWykreslone</i>", "<i>wynagrodzenie</i>",
+              "<i>podmiotyWpisane</i>", "<i>ludnoscProdukcyjna</i>", "<i>saldoMigracji</i>",
+              "<i>przystanki</i>", "<i>mieszkania</i>", "<i>absolwenci</i>", "<i>inwestycje</i>", "<i>oferty</i>"),
+  Opis = c("procent zarejestrowanych bezrobotnych pozostających bez pracy dłużej niż 1 rok",
+           "liczba poszkodowanych w wypadkach przy pracy na 1000 ludności",
+           "liczba podmiotów gospodarki narodowej wykreślonych z rejestru REGON na 1000 ludności",
+           "przeciętne miesięczne wynagrodzenie brutto",
+           "liczba podmiotów gospodarki narodowej wpisanych do rejestru REGON na 1000 ludności",
+           "liczba osób w wieku produkcyjnym na 1000 ludności",
+           "saldo migracji na 1000 ludności",
+           "liczba czynnych przystanków autobusowych, trolejbusowych i tramwajowych na 1 km<sup>2</sup>",
+           "zasoby mieszkaniowe na 1000 ludności",
+           "liczba absolwentów uczelni wyższych na 1000 ludności",
+           "nakłady inwestycyjne w przedsiębiorstwach na 1 mieszkańca",
+           "liczba ofert pracy w ciągu roku na 1000 mieszkańców"),
+  Wpływ = c(rep("destymulanty", 3), rep("stymulanty", 9))
+) %>%
+  tabela(podpis = "Zmienne użyte w badaniu") %>%
+  collapse_rows(columns = 3, valign = "middle")
+```
+Pierwszym krokiem będzie zamiana wszystkich destymulant na stymulanty poprzez pomnożenie wszystkich ich wartości przez $-1$.
+
+```{r}
+destymulanty <- c("bezrobotni", "poszkodowani", "podmiotyWykreslone")
+
+dane <- dane %>%
+  mutate(across(all_of(destymulanty), ~ -1 * .x))
+```
+
+## Statystyki opisowe zmiennych
+W celu lepszego zapoznania się z danymi, na początku przyjrzymy się ich statystykom opisowym oraz rozkładowi.
+
+```{r}
+wsp_zmiennosci <- function(x) {
+  sd(x) / mean(x)
+}
+
+statystyki <- describe(dane_oryginalne[, -1]) %>%
+  as.data.frame() %>%
+  transmute(Średnia = mean,
+            Mediana = median,
+            `Odch. std.` = sd,
+            Min. = min,
+            Maks. = max,
+            Skośność = skew,
+            Kurtoza = kurtosis)
+
+cv <- sapply(dane_oryginalne[, -1], function(x) if (all(x > 0)) wsp_zmiennosci(x) else NA_real_)
+
+statystyki %>%
+  mutate(cv = cv) %>%
+  tibble::rownames_to_column("Zmienna") %>%
+  tabela(podpis = "Statystyki opisowe zmiennych (wartości przed zmianą znaku destymulant)")
+```
+Najważniejszą dla nas statystyką jest *cv*, czyli współczynnik zmienności, ponieważ w ramach doboru formalnego zmiennych powinniśmy sprawdzić, czy wszystkie z zaproponowanych czynników mają jego wartość przekraczającą 0,1. Współczynnik liczymy na wartościach sprzed zmiany znaku destymulant, ponieważ dla wartości ujemnych również on byłby ujemny i formalnie nie spełniałby tego kryterium. Jak możemy jednak zauważyć, dwie zmienne, tj. `ludnoscProdukcyjna` (`r liczba(cv["ludnoscProdukcyjna"], 3)`) oraz `mieszkania` (`r liczba(cv["mieszkania"], 3)`), nie są powyżej tego progu. Musimy więc usunąć je ze zbioru badanych czynników, ponieważ nie będą nic wnosić do badania.
+
+Wyjątkiem jest zmienna `saldoMigracji`, która przyjmuje zarówno wartości dodatnie, jak i ujemne, a jej średnia jest bliska zera (`r liczba(mean(dane_oryginalne$saldoMigracji))`). Współczynnik zmienności nie ma wtedy interpretacji. Jej zróżnicowanie jest jednak wyraźne, bo wartości wahają się od `r liczba(min(dane_oryginalne$saldoMigracji))` do `r liczba(max(dane_oryginalne$saldoMigracji))` osoby na 1000 ludności, dlatego zostaje w badaniu.
+
+```{r}
+dane <- dane[, !names(dane) %in% c("ludnoscProdukcyjna", "mieszkania")]
+dane_oryginalne <- dane_oryginalne[, names(dane)]
+zmienne <- names(dane)[-1]
+```
+
+## Korelacje między zmiennymi
+W celu sprawdzenia kolejnego z kryteriów doboru zmiennych musimy sprawdzić korelacje między zmiennymi, których wartości bezwzględne nie powinny przekraczać 0,9, czyli $|\rho| < 0{,}9$. Jednak zanim przejdziemy do obliczeń musimy zbadać nasze czynniki pod względem wartości odstających, co umożliwi dobór właściwego typu korelacji.
+
+Zacznijmy więc od stworzenia boxplota dla każdej ze zmiennych.
+```{r, fig.width=10, fig.height=5}
+wykresy_pudelkowe(dane) +
+  labs(title = "Rozkład zmiennych przed ograniczeniem wartości odstających") +
+  tytul_wykresu()
+```
+Na podstawie powyższych wykresów, wnioskujemy że, w naszych danych znajdują się *outliery*. Dotyczy to zmiennych: `bezrobotni`, `inwestycje`, `oferty`, `podmiotyWpisane`, `podmiotyWykreslone` oraz `saldoMigracji`. Z tego względu w badaniu zależności między zmiennymi wykorzystamy współczynnik korelacji rang Spearmana.
+
+## Wartości odstające
+
+W poprzednim kroku ustaliliśmy, że w naszych danych znajdują się outliery. W celu przeprowadzenia porządkowania liniowego oraz klasteryzacji, musimy ograniczyć ich wpływ na standaryzację oraz algorytmy grupowania. W tym celu zamienimy każdą z wartości odstających na wartość granicy, poza którą obserwacja jest uznawana za odstającą, czyli $Q_1 - 1{,}5 \cdot IQR$ lub $Q_3 + 1{,}5 \cdot IQR$.
+
+```{r, fig.width=10, fig.height=5}
+usuwanie_outlierow <- function(x) {
+  Q1 <- quantile(x, probs = 0.25)
+  Q3 <- quantile(x, probs = 0.75)
+  IQR <- Q3 - Q1
+
+  lower_bound <- Q1 - 1.5 * IQR
+  upper_bound <- Q3 + 1.5 * IQR
+
+  x[x < lower_bound] <- lower_bound
+  x[x > upper_bound] <- upper_bound
+
+  x
+}
+
+zmienne_z_outlierami <- c("bezrobotni", "inwestycje", "oferty", "podmiotyWpisane", "podmiotyWykreslone", "saldoMigracji")
+
+dane <- dane %>%
+  mutate(across(all_of(zmienne_z_outlierami), usuwanie_outlierow))
+
+wykresy_pudelkowe(dane) +
+  labs(title = "Rozkład zmiennych po ograniczeniu wartości odstających") +
+  tytul_wykresu()
+```
+
+Jak możemy zauważyć, pozbyliśmy się wszystkich wartości odstających. Zbadajmy teraz korelacje między zmiennymi.
+
+```{r, fig.width=9, fig.height=7}
+korelacje <- cor(dane[, zmienne], method = "spearman")
+
+mapa_korelacji(korelacje, "Macierz korelacji Spearmana")
+```
+
+Na podstawie wykresu możemy stwierdzić, że wszystkie z pozostałych zmiennych mogą już ostatecznie zostać w badaniu, ponieważ największa korelacja co do wartości bezwzględnej wynosi `r liczba(max(abs(korelacje[upper.tri(korelacje)])))`.
+
+# Porządkowanie liniowe
+W kolejnej części przeprowadzimy porządkowania liniowe za pomocą dwóch metod wzorcowych i bezwzorcowych. Na wstępie, warto jeszcze zaznaczyć, że w badaniu przyjmujemy, że każdy z czynników jest tak samo ważny (ma taką samą wagę).
+
+## Metoda Hellwiga
+Jest to pierwsza z metod wzorcowych, której pierwszym krokiem będzie standaryzacja naszych danych za pomocą wzoru:
+$$ z_{i,j} = \dfrac{x_{i,j} - \bar x_j}{s_j}.$$
+
+```{r}
+dane_zestandaryzowane <- as.data.frame(scale(dane[, zmienne]))
+```
+Następnie obliczamy odległość wszystkich powiatów od wzorca, którym jest wektor największych wartości każdej ze zmiennych. Wykorzystamy do tego standardową odległość euklidesową. Na samym końcu "unormujemy" wyniki za pomocą wzoru:
+$$ s_i = 1 - \dfrac{d_i}{d_0},\quad \text{gdzie} \quad d_0 = \bar{d} + 2 s_{d}.$$
+Im wyższa wartość miary $s_i$, tym bliżej wzorca znajduje się dany powiat.
+```{r}
+odleglosc_euklidesowa <- function(powiat, wzorzec) {
+  sqrt(sum((powiat - wzorzec) ^ 2))
+}
+
+wzorzec <- sapply(dane_zestandaryzowane, max)
+
+odleglosci_od_wzorca <- apply(dane_zestandaryzowane, 1, odleglosc_euklidesowa, wzorzec = wzorzec)
+
+dostatecznie_duza_odleglosc <- mean(odleglosci_od_wzorca) + 2 * sd(odleglosci_od_wzorca)
+
+miara_Hellwiga <- 1 - odleglosci_od_wzorca / dostatecznie_duza_odleglosc
+
+rankingHellwig <- ranking(miara_Hellwiga, "Miara Hellwiga")
+tabela(rankingHellwig, podpis = "Ranking według metody Hellwiga", cyfry = 3)
+```
+## Metoda TOPSIS
+W przypadku drugiej z metod wzorcowych musimy skorzystać z innej normalizacji danych, w której każdą zmienną dzielimy przez pierwiastek z sumy kwadratów jej wartości:
+$$z_{i,j} = \dfrac{x_{i,j}}{\sqrt{\sum_{i=1}^{n} x_{i,j}^2}}$$
+```{r}
+dane_znormalizowane_Topsis <- as.data.frame(sweep(as.matrix(dane[, zmienne]), 2,
+                                                  sqrt(colSums(as.matrix(dane[, zmienne])^2)), "/"))
+```
+Następnie obliczamy odległość zarówno do wzorca jak i do antywzorca. Na końcu porządkujemy dane według wyników.
+```{r}
+wzorzec_Topsis <- sapply(dane_znormalizowane_Topsis, max)
+odleglosci_od_wzorca_Topsis <- apply(dane_znormalizowane_Topsis, 1, odleglosc_euklidesowa, wzorzec = wzorzec_Topsis)
+
+antywzorzec_Topsis <- sapply(dane_znormalizowane_Topsis, min)
+odleglosci_od_antywzorca <- apply(dane_znormalizowane_Topsis, 1, odleglosc_euklidesowa, wzorzec = antywzorzec_Topsis)
+
+wynikTopsis <- odleglosci_od_antywzorca / (odleglosci_od_wzorca_Topsis + odleglosci_od_antywzorca)
+
+rankingTopsis <- ranking(wynikTopsis, "Wynik TOPSIS")
+tabela(rankingTopsis, podpis = "Ranking według metody TOPSIS", cyfry = 3)
+```
+
+## Metoda standaryzowanych sum
+Teraz przejdziemy do metod bezwzorcowych. W przypadku pierwszej z takich metod skorzystamy z danych standaryzowanych do porządkowania liniowego Hellwiga, a w przypadku wyników, w celu zwiększenia czytelności, skorzystamy ze standaryzacji:
+$$z_i = \dfrac{s_i - \min s_i}{\max \{s_i - \min s_i\}}$$
+```{r}
+sumy <- rowSums(dane_zestandaryzowane)
+sumy <- (sumy - min(sumy)) / max(sumy - min(sumy))
+
+rankingSumy <- ranking(sumy, "Suma standaryzowana")
+tabela(rankingSumy, podpis = "Ranking według metody standaryzowanych sum", cyfry = 3)
+```
+
+## Metoda sumy rang
+Ostatnia z metod porządkowania liniowego bazuje na rangach, a więc w jej przypadku nie musimy wstępnie standaryzować danych. Na końcu uśrednimy otrzymaną zmienną syntetyczną tak, aby symbolizowała przeciętne miejsce wszystkich zmiennych powiatu we wszystkich z "rankingów", korzystając ze średniej arytmetycznej.
+```{r}
+rangi <- rowMeans(apply(dane[, zmienne], 2, rank))
+
+rankingRangi <- ranking(rangi, "Średnia ranga")
+tabela(rankingRangi, podpis = "Ranking według metody sumy rang")
+```
+
+## Podsumowanie
+Po przeprowadzeniu porządkowania liniowego za pomocą wybranych metod, porównamy ze sobą wyniki za pomocą ogólnego rankingu posortowanego według sumy miejsc zajętych przez powiat we wszystkich z poprzednich zestawień.
+```{r}
+miejsca <- function(ranking_metody, nazwa) {
+  ranking_metody %>% select(Powiat, !!nazwa := Miejsce)
+}
+
+ranking_ogolny <- miejsca(rankingHellwig, "Hellwig") %>%
+  left_join(miejsca(rankingTopsis, "TOPSIS"), by = "Powiat") %>%
+  left_join(miejsca(rankingSumy, "Sumy"), by = "Powiat") %>%
+  left_join(miejsca(rankingRangi, "Rangi"), by = "Powiat") %>%
+  mutate(`Suma miejsc` = Hellwig + TOPSIS + Sumy + Rangi) %>%
+  arrange(`Suma miejsc`) %>%
+  mutate(Miejsce = row_number(), .before = 1)
+
+miejsce <- function(miasto, metoda) {
+  ranking_ogolny[[metoda]][ranking_ogolny$Powiat == miasto]
+}
+
+ranking_ogolny %>%
+  rename(`Ranking Hellwig` = Hellwig, `Ranking TOPSIS` = TOPSIS, `Ranking Sumy` = Sumy, `Ranking Rangi` = Rangi) %>%
+  tabela(podpis = "Ranking ogólny")
+```
+Rankingi końcowe posiadają widoczne różnice, natomiast ustawienie powiatów w jeden końcowy ranking nie jest problemem, kiedy nie mamy podstaw do uważania, że wyniki pochodzące z wszystkich tych metod nie są równie istotne czy też mają różne wagi – można po prostu zsumować miejsca uzyskane w każdej z pojedynczych prób i tym samym ustanowić ostateczny ranking.
+
+```{r}
+macierz_Topsis <- as.matrix(dane_znormalizowane_Topsis)
+rozstepy_Topsis <- apply(macierz_Topsis, 2, function(x) max(x) - min(x))
+udzialy_Topsis <- rozstepy_Topsis / sum(rozstepy_Topsis)
+
+procent <- function(x) paste0(round(100 * x), "%")
+```
+
+Zwróćmy uwagę na kilka ważnych aspektów, które powodują te różnice.
+
+*	Metoda sum rang nie uwzględnia różnic w wartościach, dlatego jest odporna na wartości odstające, ale w porównaniu do pozostałych metod, pomija ważne informacje. Za to metoda standaryzowanych sum pozwala już zauważać, z jak dużą lub małą przewagą rekordy górują nad innymi, np. Gdańsk, który jest trzeci, ma o wiele wyższy wynik niż Poznań w porównaniu do Krakowa i Warszawy, znajdujących się na pierwszym i drugim miejscu. Dodatkowo metoda Hellwiga oraz TOPSIS opiera się na obliczonych odległościach, co pomimo większego skomplikowania obliczeń, przekazuje jeszcze więcej informacji.
+
+*	Wszystkie metody oparte na standaryzacji są wyczulone na wartości odstające, które na tle wszystkich porównywanych obiektów faworyzują pojedyncze wartości o wiele większe od pozostałych, na korzyść innych wypadających słabiej w jednym powiecie. Tego problemu nie ma przy metodzie opartej na rangach, ani nie ma, kiedy dane są odpowiednio zestandaryzowane.
+
+*	Ranking pochodzący z metody TOPSIS różni się bardziej od pozostałych, dosyć podobnych do siebie. Wynika to przede wszystkim z innej normalizacji danych. Dzielenie przez pierwiastek z sumy kwadratów, w przeciwieństwie do standaryzacji, nie wyrównuje rozrzutu zmiennych, więc największy wpływ na wynik mają zmienne o dużym zróżnicowaniu względnym. W naszych danych jest to przede wszystkim saldo migracji (`r procent(udzialy_Topsis["saldoMigracji"])` łącznego rozstępu znormalizowanych zmiennych) i liczba przystanków (`r procent(udzialy_Topsis["przystanki"])`), a najmniejszy wpływ ma przeciętne wynagrodzenie (`r procent(udzialy_Topsis["wynagrodzenie"])`). Mimo założenia równych wag metoda ta faktycznie waży zmienne nierówno. Dodatkowym elementem obliczeń jest odległość od antywzorca, która rzuca inne światło na status obiektu, w porównaniu choćby do metody Hellwiga, uwzględniającej jedynie oczekiwanie dążenia wartości do ustalonego wcześniej wzorca (ideału). Zwraca także uwagę na najgorsze rezultaty, nie tylko na najlepsze. Największą odmiennością jest miejsce Rzeszowa – `r miejsce("Rzeszów", "TOPSIS")`. w rankingu TOPSIS, podczas gdy w pozostałych zajmuje miejsca od `r min(sapply(c("Hellwig", "Sumy", "Rangi"), function(m) miejsce("Rzeszów", m)))`. do `r max(sapply(c("Hellwig", "Sumy", "Rangi"), function(m) miejsce("Rzeszów", m)))`., co zawdzięcza najwyższemu saldu migracji i największej liczbie absolwentów. W przeciwną stronę przesuwają się Gliwice (`r miejsce("Gliwice", "TOPSIS")`. miejsce w TOPSIS) oraz Poznań (`r miejsce("Poznań", "TOPSIS")`. miejsce). Kraków natomiast jest pierwszy we wszystkich czterech rankingach. W ogólnym rozrachunku ranking ten nie rzuca jednak odmiennego światła na całą analizę.
+
+Dodatkowo możemy sprawdzić, na ile zgodne są ze sobą otrzymane rankingi. Nie nadaje się do tego test Friedmana zastosowany do kolumn z miejscami, ponieważ każda z nich zawiera te same liczby od 1 do 20, więc przeciętne miejsce w każdej metodzie jest z definicji takie samo. Zamiast tego wykorzystamy współczynnik zgodności $W$ Kendalla, który przyjmuje wartości od 0 (brak zgodności) do 1 (identyczne rankingi), wraz z testem jego istotności.
+```{r}
+wsp_zgodnosci_Kendalla <- function(miejsca_metod) {
+  m <- ncol(miejsca_metod)
+  n <- nrow(miejsca_metod)
+  sumy_miejsc <- rowSums(miejsca_metod)
+  W <- 12 * sum((sumy_miejsc - mean(sumy_miejsc))^2) / (m^2 * (n^3 - n))
+  chi2 <- m * (n - 1) * W
+  data.frame(`W Kendalla` = W,
+             `Statystyka chi-kwadrat` = chi2,
+             `Stopnie swobody` = n - 1,
+             `Wartość p` = pchisq(chi2, df = n - 1, lower.tail = FALSE),
+             check.names = FALSE)
+}
+
+wynik_Kendall <- wsp_zgodnosci_Kendalla(as.matrix(ranking_ogolny[, c("Hellwig", "TOPSIS", "Sumy", "Rangi")]))
+
+wynik_Kendall %>%
+  mutate(`Wartość p` = ifelse(`Wartość p` < 0.001, "< 0.001", sprintf("%.3f", `Wartość p`))) %>%
+  tabela(podpis = "Współczynnik zgodności W Kendalla dla czterech rankingów", cyfry = 3)
+```
+Współczynnik zgodności wynosi `r liczba(wynik_Kendall$"W Kendalla")`, a wartość p jest mniejsza od każdego z najczęściej używanych poziomów istotności. Rankingi są więc ze sobą w wysokim stopniu zgodne, co dodatkowo uzasadnia połączenie ich w jeden ranking ogólny.
+
+Możemy jeszcze sprawdzić korelacje pomiędzy miejscami powiatów we wszystkich wykorzystanych metodach porządkowania liniowego. Skorzystamy w tym celu z korelacji Tau Kendalla.
+```{r, fig.width=7, fig.height=5.5}
+mapa_korelacji(cor(ranking_ogolny[, c("Hellwig", "TOPSIS", "Sumy", "Rangi")], method = "kendall"),
+               "Korelacja Tau Kendalla między rankingami")
+```
+
+Wybór metody zależy zatem od tego, jakie cechy danych są dla nas najważniejsze. Jeśli zależy nam na prostocie i odporności na wartości odstające, sumy rang mogą być dobrym wyborem. Jeżeli interesuje nas precyzyjne różnicowanie między miastami, to bardziej złożone, oparte na odległościach metody, będą zdecydowanie lepsze. A jeżeli zastosujemy kilka metod, ale nie widzimy przeciwwskazań do tego, by któreś rezultaty uważać za ważniejsze, a inne za mniej ważne, możemy w wybrany sposób utworzyć ostateczny ranking, np. sumując lub uśredniając wszystkie uzyskane wyniki. Jeżeli zaś nadalibyśmy wagi konkretnym wynikom, również na podstawie średniej ważonej można dojść do końcowego ładu.
+
+
+# Analiza skupień
+Przed rozpoczęciem grupowania musimy sprawdzić, czy żaden powiat znacząco nie odbiega od reszty, ponieważ mogłoby to wpłynąć negatywnie na jakość wyników. W tym celu skorzystamy z *Local Outlier Factor* (LOF), który opiera się na badaniu lokalnej gęstości wszystkich punktów. Oczywiście do skorzystania z tej metody wykorzystamy wcześniej zestandaryzowane dane. Jako że mamy tylko 20 powiatów, to sprawdzimy wyniki funkcji `lof()` z pakietu `dbscan` dla `k = 3` i `k = 5`, co oznacza, że będziemy dla każdego punktu obliczać gęstość na podstawie ich 3 i 5 najbliższych sąsiadów (będzie to optymalny wybór `k` dla naszego zbioru danych, ponieważ zbyt małe `k` mogłoby być zbyt wrażliwe na małe zmiany, natomiast zbyt duże `k` szukałoby tylko globalnych outlierów). Funkcja `lof()` przyjmuje parametr `minPts`, który obejmuje również sam punkt, dlatego podajemy w nim wartość `k + 1`.
+```{r, fig.width=10, fig.height=6}
+df_lof <- data.frame(
+  Powiat = miasta,
+  `k = 3` = lof(dane_zestandaryzowane, minPts = 3 + 1),
+  `k = 5` = lof(dane_zestandaryzowane, minPts = 5 + 1),
+  check.names = FALSE
+)
+
+df_lof %>%
+  pivot_longer(-Powiat, names_to = "k", values_to = "Wartość LOF") %>%
+  mutate(Powiat = factor(Powiat, levels = rev(miasta))) %>%
+  ggplot(aes(x = `Wartość LOF`, y = Powiat)) +
+  geom_col(fill = "lightblue") +
+  geom_vline(xintercept = 1.5, linetype = "dashed", color = "gray50") +
+  facet_wrap(~ k) +
+  labs(title = "Wyniki LOF dla k = 3 i k = 5",
+       subtitle = "Linia przerywana oznacza próg 1,5",
+       x = "Wartość LOF", y = NULL) +
+  theme_dynamic() +
+  tytul_wykresu()
+```
+Najczęstszym progiem detekcji outlierów ustalanym dla LOF-a jest 1,5. Natomiast w naszych danych nie występuje ani jedna wartość przekraczająca 1,4 (największa wynosi `r liczba(max(df_lof[, -1]))`). Możemy więc założyć, że w naszych danych nie występują wartości odstające, które mogłyby zaburzyć wyniki działania metod grupowania.
+
+## Grupowanie hierarchiczne
+Przed przejściem do grupowania musimy jeszcze wybrać liczbę klastrów. Jako że skorzystamy z metody Warda, to posłużymy się w tym celu dendrogramem opartym właśnie o tę metodę.
+```{r, fig.width=10, fig.height=5.5}
+macierz_odleglosci <- dist(dane_zestandaryzowane, method = "euclidean")
+hc <- hclust(macierz_odleglosci, method = "ward.D2")
+
+par(fg = "gray50", col.axis = "gray50", col.lab = "gray50", col.main = "gray50", bg = NA)
+plot(hc, labels = miasta, hang = -1, main = "Dendrogram (metoda Warda)", xlab = "", sub = "", ylab = "Wysokość")
+rect.hclust(hc, k = 3, border = "#5fa8d3")
+```
+Na podstawie powyższego wykresu decydujemy się na podział miast na 3 grupy.
+```{r}
+grupy_hierarchiczne <- cutree(hc, k = 3)
+
+sklad_grup <- function(grupy) {
+  tibble(Grupa = grupy, Powiat = miasta) %>%
+    group_by(Grupa) %>%
+    summarise(Powiaty = paste(Powiat, collapse = ", "))
+}
+
+tabela(sklad_grup(grupy_hierarchiczne), podpis = "Grupy otrzymane metodą Warda")
+```
+## Grupowanie podziałowe
+W grupowaniu podziałowym użyjemy najczęściej używanej metody, jaką jest metoda k-średnich. Dla porównywalności wyników również podzielimy dane na 3 grupy. Oprócz tego, jako że algorytm k-średnich opiera się na losowości (w pierwszym kroku działania algorytmu losowo wybierane są środki grup), powtórzymy podział 50 razy, aby następnie wybrać to rozwiązanie, w którym suma kwadratów jest najmniejsza. Ustalimy również ziarno generatora liczb losowych, dzięki czemu wynik będzie taki sam przy każdym uruchomieniu, a grupy ponumerujemy w tej samej kolejności co w grupowaniu hierarchicznym.
+
+```{r}
+set.seed(123)
+k_srednie <- kmeans(dane_zestandaryzowane, centers = 3, nstart = 50)
+grupy_podzialowe <- match(k_srednie$cluster, unique(k_srednie$cluster))
+
+tabela(sklad_grup(grupy_podzialowe), podpis = "Grupy otrzymane metodą k-średnich")
+```
+
+## Podsumowanie
+Na pierwszy rzut oka widzimy, że podział oboma sposobami jest dość podobny. Tylko dwa miasta zmieniają swoją przynależność, tj. Łódź i Olsztyn. Widzimy, że Kraków, Warszawa oraz Gdańsk są zawsze razem, co znając sytuację społeczno-gospodarczą w Polsce nie powinno być żadnym zaskoczeniem, gdyż są to miasta wysoko rozwinięte oraz aktualnie "na topie" wśród szukających sprzyjających rynków pracy. W kolejnej grupie znajdują się za to miasta duże, ale aktualnie nie znajdujące się w centrum zainteresowań, oraz silnie rozwijające się, takie jak Rzeszów czy Katowice. Ostatnią już grupą są miasta, które są w większości najmniejszymi z badanych, pod względem ludności, ale mimo to największymi w swoich regionach. Dwoma zaskoczeniami są Łódź, która w grupowaniu hierarchicznym została przydzielona do tych "gigantów", natomiast w grupowaniu podziałowym znajduje się w ostatniej z grup, oraz Szczecin, który oprócz tego, że jest dużym miastem, to jeszcze do tego leży przy granicy niemieckiej, co mogło pozytywnie wpłynąć na jego rozwój.
+
+Jednak w celu dokładniejszego porównania ze sobą wyników grupowań posłużymy się średnimi oraz odchyleniami standardowymi wewnątrz poszczególnych grup. Obie statystyki liczymy na oryginalnych wartościach zmiennych, czyli przed zmianą znaku destymulant i przed ograniczeniem wartości odstających, aby odpowiadały rzeczywistym wartościom w miastach. Średnie występują następująco:
+```{r}
+statystyki_grup <- function(funkcja) {
+  policz <- function(grupy) {
+    dane_oryginalne %>%
+      mutate(Grupa = grupy) %>%
+      group_by(Grupa) %>%
+      summarise(across(all_of(zmienne), funkcja)) %>%
+      select(-Grupa) %>%
+      t()
+  }
+  cbind(policz(grupy_hierarchiczne), policz(grupy_podzialowe))
+}
+
+tabela_grup <- function(statystyki, podpis) {
+  data.frame(Zmienna = rownames(statystyki), statystyki, row.names = NULL) %>%
+    tabela(podpis = podpis, col.names = c("Zmienna", rep(paste("Grupa", 1:3), 2))) %>%
+    add_header_above(c(" " = 1, "Grupowanie hierarchiczne" = 3, "Grupowanie podziałowe" = 3))
+}
+
+tabela_grup(statystyki_grup(mean), "Średnie zmiennych w grupach")
+```
+Badając średnie możemy potwierdzić nasze przypuszczenia, co do grup z Krakowem, Warszawą oraz Gdańskiem. Są to miasta najbardziej uprzemysłowione oraz dające wiele możliwości pracy. Świadczą o tym najwyższe średnie wynagrodzenia, największa liczba ofert pracy oraz największe inwestycje. O byciu "na topie" powinno też świadczyć saldo migracji, które jest nieporównywalnie większe od pozostałych grup. Warto również zauważyć, że oprócz możliwości pracy w tych miastach, również komunikacja związana z dojazdem do pracy jest najlepsza. Logiczna jest również największa liczba wykreślonych podmiotów, ponieważ tam, gdzie jest ich najwięcej zakładanych, tam spodziewana jest największa liczba niewypałów. Analizując te same wartości pomiędzy pozostałymi dwoma grupami, również możemy potwierdzić nasze przypuszczenia odnoszące się do atrakcyjności rynków pracy. Na podstawie tych średnich w pełni możemy stwierdzić, że grupa składająca się w obu przypadkach z Wrocławia, Poznania, Lublina, Katowic, Rzeszowa, Kielc oraz Gliwic jest znacząco bardziej atrakcyjna dla szukających miast do rozwoju.
+
+Porównajmy jeszcze odchylenia standardowe:
+```{r}
+tabela_grup(statystyki_grup(sd), "Odchylenia standardowe zmiennych w grupach")
+```
+Przyglądając się natomiast odchyleniom standardowym wewnątrz grup możemy zauważyć znaczącą zmianę w odchyleniach grupy "gigantów" w grupowaniu hierarchicznym, czyli tym z dodatkową Łodzią. Oznacza to, że miasto to znacząco odbiega od pozostałych. Dołączenie jej do klastra ewidentnie wpływa negatywnie na jakość tej grupy poprzez zwiększenie fluktuacji wewnątrz niej.
+
+Oprócz tego możemy zauważyć, że usunięcie Olsztyna z grupy dużych miast oraz tych mniejszych, ale silnie rozwijających się nie wpłynęło znacznie na zmienność wewnątrz grupy (na pewno nie w takim stopniu jak Łodzi z pierwszej omawianej grupy). Natomiast jeżeli chodzi o przyłączenie Olsztyna oraz Łodzi do grupy najsłabszych miast, możemy zaobserwować duży wzrost w zmienności inwestycji oraz ofert pracy, co świadczy o tym, że są to sektory, w których właśnie te dwa miasta znacząco różnią się od reszty w tej grupie.
+
+Biorąc pod uwagę właśnie te statystyki opisowe, rozsądnym wydaje się skłanianie się ku podziałowi otrzymanemu za pomocą grupowania podziałowego, głównie ze względu na jakość grupy "gigantów".
