@@ -138,7 +138,7 @@ Analiza odpowiada na trzy pytania badawcze:
 
 Listę krajów wraz z kontynentami pobrano ze zbioru danych `gapminder` dostępnego w pakiecie o tej samej nazwie. Zbiór zawiera kilka wierszy dla każdego kraju (po jednym na rok), dlatego wybrano unikalne pary kraj–kontynent.
 
-Nazwy części krajów w pakiecie `gapminder` różnią się od nazw w plikach pobranych z serwisu Gapminder. Bez ich ujednolicenia łączenie tabel po cichu pominęłoby m.in. **Stany Zjednoczone i Wielką Brytanię**, czyli kraje, w których kryzys się rozpoczął. Dlatego przed łączeniem nazwy zostały zamienione zgodnie z poniższą tabelą.
+Nazwy części krajów w pakiecie `gapminder` różnią się od nazw w plikach pobranych z serwisu Gapminder. Bez ich ujednolicenia łączenie tabel po cichu pominęłoby m.in. Stany Zjednoczone i Wielką Brytanię, czyli kraje, w których kryzys się rozpoczął. Dlatego przed łączeniem nazwy zostały zamienione zgodnie z poniższą tabelą.
 
 ```{r}
 nazwy_w_plikach <- c(
@@ -630,7 +630,7 @@ Przy dwunastu testach jeden z nich może dać wynik istotny przypadkiem, dlatego
 wykres_zmian("gdp")
 ```
 
-Kryzys podzielił kraje wyraźnie według poziomu rozwoju. W krajach **wysoko rozwiniętych** PKB per capita spadło w większości przypadków (mediana zmiany: `r liczba(mediana_zmiany("gdp", 3))` tys. USD, `r format_p(p_testu("gdp", 3))`). W krajach **średnio rozwiniętych** nie widać systematycznej zmiany (`r format_p(p_testu("gdp", 2))`), a w krajach **słabo rozwiniętych** PKB per capita wzrosło niemal wszędzie (`r format_p(p_testu("gdp", 1))`). Najsilniej ucierpiały więc gospodarki najbardziej powiązane z globalnym rynkiem finansowym.
+Kryzys podzielił kraje wyraźnie według poziomu rozwoju. W krajach wysoko rozwiniętych PKB per capita spadło w większości przypadków (mediana zmiany: `r liczba(mediana_zmiany("gdp", 3))` tys. USD, `r format_p(p_testu("gdp", 3))`). W krajach średnio rozwiniętych nie widać systematycznej zmiany (`r format_p(p_testu("gdp", 2))`), a w krajach słabo rozwiniętych PKB per capita wzrosło niemal wszędzie (`r format_p(p_testu("gdp", 1))`). Najsilniej ucierpiały więc gospodarki najbardziej powiązane z globalnym rynkiem finansowym.
 
 ### Bezrobocie
 
@@ -658,7 +658,7 @@ Mediana zmiany współczynnika Giniego wynosi zero we wszystkich grupach, a ró�
 
 ## 3.4. Korelacje
 
-Zmienne są dalekie od rozkładu normalnego, dlatego zależności między nimi zmierzono **współczynnikiem korelacji rangowej Spearmana**.
+Zmienne są dalekie od rozkładu normalnego, dlatego zależności między nimi zmierzono współczynnikiem korelacji rangowej Spearmana.
 
 ```{r, fig.width=9, fig.height=7}
 korelacje <- cor(data[zmienne_ilosciowe], method = "spearman")
@@ -679,7 +679,7 @@ ggplot(korelacje_dlugie, aes(x = Zmienna2, y = Zmienna1, fill = Korelacja)) +
 
 Silnie skorelowane są przede wszystkim te same wskaźniki z różnych lat, co oznacza, że kraje w dużej mierze zachowały swoją pozycję względem innych. Wyjątkiem są inwestycje zagraniczne, dla których korelacja między 2007 a 2010 rokiem jest tylko umiarkowana (`r liczba(korelacje["foreignInvestments2007", "foreignInvestments2010"])`), bo napływ kapitału jest z natury zmienny. Między różnymi wskaźnikami zależności są słabe.
 
-Ciekawsza od poziomów jest relacja między **zmianami** wskaźników. Poniższy wykres zestawia procentową zmianę PKB per capita ze zmianą stopy bezrobocia.
+Ciekawsza od poziomów jest relacja między zmianami wskaźników. Poniższy wykres zestawia procentową zmianę PKB per capita ze zmianą stopy bezrobocia.
 
 ```{r, fig.width=9, fig.height=6}
 zmiany <- data %>%
@@ -744,9 +744,9 @@ Największy udział krajów wysoko i średnio rozwiniętych jest w Europie. W Am
 
 # Podsumowanie
 
-- Kryzys z lat 2008–2009 najmocniej uderzył w **kraje wysoko rozwinięte**: w większości z nich spadło PKB per capita i wzrosło bezrobocie.
-- **Kraje słabo rozwinięte** w tym samym okresie odnotowały wzrost PKB per capita, a bezrobocie nie zmieniło się w nich systematycznie.
-- **Napływ inwestycji zagranicznych** spadł we wszystkich grupach, najwyraźniej w krajach średnio i wysoko rozwiniętych.
+- Kryzys z lat 2008–2009 najmocniej uderzył w kraje wysoko rozwinięte: w większości z nich spadło PKB per capita i wzrosło bezrobocie.
+- Kraje słabo rozwinięte w tym samym okresie odnotowały wzrost PKB per capita, a bezrobocie nie zmieniło się w nich systematycznie.
+- Napływ inwestycji zagranicznych spadł we wszystkich grupach, najwyraźniej w krajach średnio i wysoko rozwiniętych.
 - Zmiana PKB per capita jest silnie ujemnie skorelowana ze zmianą bezrobocia, zgodnie z prawem Okuna.
-- **Współczynnik Giniego** z serwisu Gapminder jest w dużej części interpolowany, więc nie pozwala ocenić wpływu kryzysu na nierówności.
-- Do porównań lepiej nadaje się grupowanie według **poziomu rozwoju** niż według kontynentu: grupy są liczniejsze i bardziej zrównoważone, a skutki kryzysu wyraźnie od niego zależą.
+- Współczynnik Giniego z serwisu Gapminder jest w dużej części interpolowany, więc nie pozwala ocenić wpływu kryzysu na nierówności.
+- Do porównań lepiej nadaje się grupowanie według poziomu rozwoju niż według kontynentu: grupy są liczniejsze i bardziej zrównoważone, a skutki kryzysu wyraźnie od niego zależą.
