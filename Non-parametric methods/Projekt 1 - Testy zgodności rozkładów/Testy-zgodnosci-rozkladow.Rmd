@@ -1,0 +1,500 @@
+---
+title: "Testy zgodności rozkładów – badania symulacyjne"
+author: "Wiktor Wójcik"
+date: "2024-05-30"
+output:
+  rmdformats::downcute:
+    toc_depth: 2
+    df_print: paged
+    code_folding: hide
+    dev: "svglite"
+    mathjax: null
+    pandoc_args: ["--mathml"]
+    version: 5
+    bootswatch: flatly
+---
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+knitr::opts_chunk$set(warning = FALSE, message = FALSE)
+knitr::opts_chunk$set(dev = 'svglite', dev.args = list(bg = "transparent"))
+knitr::opts_chunk$set(fig.width = 10, fig.height = 6.5)
+options(knitr.kable.NA = "–")
+```
+```{css, echo=FALSE}
+h1 {
+  text-align: center;
+}
+
+h4 {
+  text-align: right;
+}
+
+math {
+  font-size: 1.15em;
+}
+
+:root, body, * {
+  scrollbar-color:
+    color-mix(in srgb, var(--text-color) 40%, transparent)
+    var(--page-background) !important;
+
+  scrollbar-width: thin !important;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--page-background);
+}
+
+::-webkit-scrollbar-thumb {
+  background-color:
+    color-mix(in srgb, var(--text-color) 40%, transparent);
+
+  border-radius: 5px;
+  border: 2px solid var(--page-background);
+}
+
+::-webkit-scrollbar-corner {
+  background: var(--page-background);
+}
+```
+```{r, echo=FALSE}
+library(ggplot2)
+library(dplyr)
+library(tidyr)
+library(knitr)
+library(kableExtra)
+library(nortest)
+library(tseries)
+
+theme_dynamic <- function() {
+  theme_minimal(base_size = 12) +
+    theme(
+      plot.title = element_text(color = "gray50"),
+      plot.subtitle = element_text(color = "gray50"),
+      axis.title = element_text(color = "gray50"),
+      axis.text = element_text(color = "gray50"),
+      axis.text.x = element_text(color = "gray50"),
+      strip.text = element_text(color = "gray50"),
+      legend.title = element_text(color = "gray50"),
+      legend.text = element_text(color = "gray50"),
+      plot.background = element_rect(fill = "transparent", color = NA),
+      panel.background = element_rect(fill = "transparent", color = NA),
+      legend.background = element_rect(fill = "transparent", color = NA),
+      panel.grid.major = element_blank(),
+      panel.grid.minor = element_line(color = "gray50")
+    )
+}
+
+tytul_wykresu <- function() {
+  theme(plot.title = element_text(size = 14, face = "bold", hjust = 0.5),
+        plot.subtitle = element_text(hjust = 0.5))
+}
+
+tabela <- function(df, podpis = NULL, cyfry = 2, wysokosc = NULL, ...) {
+  wynik <- kbl(df,
+               format = "html",
+               digits = cyfry,
+               align = "c",
+               escape = FALSE,
+               caption = if (!is.null(podpis)) paste0("<div style='text-align:center;'>", podpis, "</div>"),
+               ...) %>%
+    kable_styling(full_width = TRUE, position = "center") %>%
+    row_spec(0, bold = TRUE, color = "white", background = "black")
+  if (nrow(df) > 0) {
+    wynik <- row_spec(wynik, seq_len(nrow(df)), color = "var(--text-color)", background = "var(--background-color)")
+  }
+  if (!is.null(wysokosc)) {
+    wynik <- scroll_box(wynik, width = "100%", height = wysokosc)
+  }
+  wynik
+}
+
+liczba <- function(x, cyfry = 3) {
+  format(round(x, cyfry), decimal.mark = ",", nsmall = cyfry)
+}
+
+procent <- function(x) {
+  paste0(format(round(100 * x, 1), decimal.mark = ",", nsmall = 1), "%")
+}
+
+alfa <- 0.05
+liczba_powtorzen <- 1000
+pas_losowosci <- 1.96 * sqrt(alfa * (1 - alfa) / liczba_powtorzen)
+
+kolory <- c("#5fa8d3", "#b2182b", "#e6a23c", "#59a14f", "#9467bd", "#8c564b")
+
+wykres_symulacji <- function(dane, y, kolor, panel, etykieta_panelu, tytul, os_y, legenda,
+                             rozmiar_testu = FALSE, x = "n") {
+  wykres <- ggplot(dane, aes(x = .data[[x]], y = .data[[y]], color = .data[[kolor]]))
+  if (rozmiar_testu) {
+    wykres <- wykres +
+      annotate("rect", xmin = -Inf, xmax = Inf, ymin = alfa - pas_losowosci, ymax = alfa + pas_losowosci,
+               fill = "gray50", alpha = 0.35) +
+      geom_hline(yintercept = alfa, linetype = "dashed", color = "gray50")
+  }
+  wykres +
+    geom_line(linewidth = 0.9) +
+    geom_point(size = 1.6) +
+    facet_wrap(vars(.data[[panel]]), labeller = as_labeller(function(v) paste0(etykieta_panelu, ": ", v))) +
+    scale_x_log10(breaks = sort(unique(dane[[x]]))) +
+    scale_color_manual(values = kolory) +
+    labs(title = tytul, x = "Liczebność próbek (skala logarytmiczna)", y = os_y, color = legenda) +
+    theme_dynamic() +
+    tytul_wykresu() +
+    theme(legend.position = "bottom")
+}
+```
+
+# Wstęp
+
+Projekt zbiera badania symulacyjne dotyczące testów zgodności rozkładów. Pierwsze trzy rozdziały porównują moc testów normalności, gdy dane pochodzą z rozkładu t-Studenta. Rozdział czwarty sprawdza, czy test $\chi^2$ zachowuje zadany poziom istotności. Ostatnie cztery rozdziały dotyczą dwupróbkowego testu Kołmogorowa-Smirnowa: jego mocy przy różnych rodzajach różnic między rozkładami oraz odsetka odrzuceń prawdziwej hipotezy głównej.
+
+We wszystkich badaniach przyjęto poziom istotności $\alpha = 0{,}05$, a każdą kombinację parametrów powtórzono `r liczba_powtorzen` razy. Odsetek odrzuceń otrzymany z symulacji jest obarczony błędem losowym. Jeżeli hipoteza główna jest prawdziwa, w około 95% przypadków odsetek ten powinien mieścić się w przedziale $\alpha \pm 1{,}96\sqrt{\alpha(1-\alpha)/`r liczba_powtorzen`}$, czyli od `r liczba(alfa - pas_losowosci)` do `r liczba(alfa + pas_losowosci)`. Na wykresach dotyczących błędu I rodzaju przedział ten zaznaczono szarym polem. Ziarno generatora liczb losowych jest ustalone w każdym rozdziale, dzięki czemu wyniki są powtarzalne.
+
+# 1. Moc testów normalności: Shapiro-Wilk, Kołmogorow i χ²
+
+## Opis badania
+
+Za pomocą symulacji porównano moce testu Shapiro-Wilka, testu Kołmogorowa i testu $\chi^2$ Pearsona (z hipotezą główną, że cecha ma rozkład normalny) w przypadku, gdy dane pochodzą z rozkładu t-Studenta. Aby wyniki były porównywalne, dane zestandaryzowano, dzieląc je przez odchylenie standardowe rozkładu t-Studenta $\sqrt{\nu/(\nu-2)}$. Dzięki temu mają one wartość oczekiwaną 0 i wariancję 1, a test Kołmogorowa może porównywać je z rozkładem $N(0, 1)$. Moce testów zbadano w zależności od:
+
+- liczby danych,
+- liczby stopni swobody generowanego rozkładu t-Studenta.
+
+## Symulacja
+
+```{r}
+liczby_danych <- c(10, 20, 100, 300, 500)
+stopnie_swobody <- c(3, 5, 10, 20, 40, 100)
+
+set.seed(1)
+wyniki_1 <- data.frame()
+for (n in liczby_danych) {
+  for (df in stopnie_swobody) {
+    odrzucenia <- replicate(liczba_powtorzen, {
+      x <- rt(n, df) / sqrt(df / (df - 2))
+      c(`Shapiro-Wilk` = shapiro.test(x)$p.value,
+        `Kołmogorow` = ks.test(x, "pnorm")$p.value,
+        `χ² Pearsona` = pearson.test(x)$p.value) < alfa
+    })
+    wyniki_1 <- rbind(wyniki_1, data.frame(n = n, df = df, test = rownames(odrzucenia), moc = rowMeans(odrzucenia)))
+  }
+}
+wyniki_1$test <- factor(wyniki_1$test, levels = c("Shapiro-Wilk", "Kołmogorow", "χ² Pearsona"))
+```
+
+## Wyniki
+
+```{r}
+wykres_symulacji(wyniki_1, "moc", "test", "df", "Stopnie swobody",
+                 "Moc testów Shapiro-Wilka, Kołmogorowa i χ²", "Moc testu", "Test")
+
+moc_1 <- function(test, n, df) wyniki_1$moc[wyniki_1$test == test & wyniki_1$n == n & wyniki_1$df == df]
+```
+
+## Wnioski
+
+W każdym z przypadków, w których moc wyraźnie przekracza poziom istotności, test Shapiro-Wilka wykazuje największą moc. Najmniejszą moc w większości przypadków ma test Kołmogorowa. Wyjątkiem są dane z rozkładu t-Studenta o 3 stopniach swobody przy dużych próbach, dla których najsłabszy okazuje się test $\chi^2$ (np. dla 300 obserwacji moc testu Kołmogorowa wynosi `r liczba(moc_1("Kołmogorow", 300, 3))`, a testu $\chi^2$ `r liczba(moc_1("χ² Pearsona", 300, 3))`). Wzrost liczby danych prowadzi do zwiększenia mocy wszystkich trzech testów. Natomiast wzrost liczby stopni swobody rozkładu t-Studenta skutkuje spadkiem mocy wszystkich trzech testów i nałożeniem się funkcji ich mocy na siebie w okolicy poziomu istotności, ponieważ rozkład t-Studenta coraz bardziej przypomina rozkład normalny.
+
+# 2. Moc testów normalności: Kołmogorow, Lilliefors i Anderson-Darling
+
+## Opis badania
+
+Za pomocą symulacji zbadano moc testu Kołmogorowa, testu Lillieforsa i testu Andersona-Darlinga (z hipotezą główną, że cecha ma rozkład normalny) w przypadku, gdy dane pochodzą z rozkładu t-Studenta. Podobnie jak w poprzednim rozdziale dane zestandaryzowano. Moce testów zbadano w zależności od:
+
+- liczby danych,
+- liczby stopni swobody generowanego rozkładu t-Studenta.
+
+## Symulacja
+
+```{r}
+set.seed(2)
+wyniki_2 <- data.frame()
+for (n in liczby_danych) {
+  for (df in stopnie_swobody) {
+    odrzucenia <- replicate(liczba_powtorzen, {
+      x <- rt(n, df) / sqrt(df / (df - 2))
+      c(`Kołmogorow` = ks.test(x, "pnorm")$p.value,
+        `Lilliefors` = lillie.test(x)$p.value,
+        `Anderson-Darling` = ad.test(x)$p.value) < alfa
+    })
+    wyniki_2 <- rbind(wyniki_2, data.frame(n = n, df = df, test = rownames(odrzucenia), moc = rowMeans(odrzucenia)))
+  }
+}
+wyniki_2$test <- factor(wyniki_2$test, levels = c("Anderson-Darling", "Lilliefors", "Kołmogorow"))
+```
+
+## Wyniki
+
+```{r}
+wykres_symulacji(wyniki_2, "moc", "test", "df", "Stopnie swobody",
+                 "Moc testów Kołmogorowa, Lillieforsa i Andersona-Darlinga", "Moc testu", "Test")
+```
+
+## Wnioski
+
+Moc testów rośnie wraz z liczbą danych i maleje wraz ze wzrostem liczby stopni swobody rozkładu t-Studenta, z którego pochodzą generowane dane. Na każdym z wykresów największe wartości osiąga moc testu Andersona-Darlinga, a najmniejsze – testu Kołmogorowa. Test Lillieforsa, czyli odmiana testu Kołmogorowa, w której parametry rozkładu normalnego szacowane są z próby, wypada wyraźnie lepiej od testu Kołmogorowa.
+
+# 3. Moc testów normalności: Jarque-Bera, Shapiro-Wilk i Lilliefors
+
+## Opis badania
+
+Za pomocą symulacji zbadano moc testów Jarque-Bera, Shapiro-Wilka i Lillieforsa w przypadku, gdy dane pochodzą z rozkładu t-Studenta. Wszystkie trzy testy szacują parametry rozkładu normalnego z próby, więc ich wyniki nie zależą od skali danych i standaryzacja nie jest tu potrzebna. Moce testów zbadano w zależności od:
+
+- liczby danych,
+- liczby stopni swobody generowanego rozkładu t-Studenta.
+
+## Symulacja
+
+```{r}
+stopnie_swobody_3 <- c(2, 5, 10, 20, 40, 100)
+
+set.seed(3)
+wyniki_3 <- data.frame()
+for (n in liczby_danych) {
+  for (df in stopnie_swobody_3) {
+    odrzucenia <- replicate(liczba_powtorzen, {
+      x <- rt(n, df)
+      c(`Jarque-Bera` = jarque.bera.test(x)$p.value,
+        `Shapiro-Wilk` = shapiro.test(x)$p.value,
+        `Lilliefors` = lillie.test(x)$p.value) < alfa
+    })
+    wyniki_3 <- rbind(wyniki_3, data.frame(n = n, df = df, test = rownames(odrzucenia), moc = rowMeans(odrzucenia)))
+  }
+}
+wyniki_3$test <- factor(wyniki_3$test, levels = c("Jarque-Bera", "Shapiro-Wilk", "Lilliefors"))
+```
+
+## Wyniki
+
+```{r}
+wykres_symulacji(wyniki_3, "moc", "test", "df", "Stopnie swobody",
+                 "Moc testów Jarque-Bera, Shapiro-Wilka i Lillieforsa", "Moc testu", "Test")
+
+moc_3 <- function(test, n, df) wyniki_3$moc[wyniki_3$test == test & wyniki_3$n == n & wyniki_3$df == df]
+```
+
+## Wnioski
+
+Na powyższych wykresach łatwo zaobserwować pewne zależności – moc testów rośnie wraz ze wzrostem liczebności danych i maleje wraz ze wzrostem liczby stopni swobody rozkładu t-Studenta, z którego pochodzą dane. Ma to silny związek z asymptotycznym zbliżaniem się kształtu rozkładu t-Studenta do rozkładu normalnego wraz ze wzrostem liczby stopni swobody.
+
+Kolejność testów zależy od liczby danych. Dla prób liczących co najmniej 100 obserwacji na pierwszym miejscu plasuje się test Jarque-Bera, na drugim test Shapiro-Wilka, a na końcu test Lillieforsa. Dla małych prób (10 i 20 obserwacji) najmocniejszy jest natomiast test Shapiro-Wilka. Test Jarque-Bera opiera się na asymptotycznym rozkładzie $\chi^2$, więc przy małej liczbie danych odrzuca hipotezę główną zbyt rzadko – dla 10 obserwacji z rozkładu o 100 stopniach swobody, czyli bardzo bliskiego normalnemu, odsetek odrzuceń wynosi zaledwie `r liczba(moc_3("Jarque-Bera", 10, 100))`, wyraźnie poniżej poziomu istotności.
+
+# 4. Rozmiar testu χ² a liczba klas
+
+## Opis badania
+
+Za pomocą symulacji zbadano wpływ liczby klas, na które dzielone są dane, na odsetek odrzuceń prawdziwej hipotezy głównej (tzn. błąd I rodzaju) w teście $\chi^2$. Dane generowano z rozkładu $\chi^2$ o $k$ stopniach swobody i weryfikowano hipotezę, że pochodzą z rozkładu $\chi^2$ o $k$ stopniach swobody. Granice klas wyznaczono jako kwantyle tego rozkładu, więc każda klasa ma takie samo prawdopodobieństwo. Wyniki opisano w zależności od:
+
+- liczby danych,
+- liczby klas,
+- liczby stopni swobody generowanego rozkładu.
+
+## Symulacja
+
+```{r}
+liczby_danych_4 <- c(50, 100, 300, 500)
+stopnie_swobody_4 <- c(2, 5, 10, 20, 40, 100)
+liczby_klas <- c(4, 5, 10)
+
+test_chi_kwadrat <- function(x, df, k) {
+  przedzialy <- qchisq(seq(0, 1, length.out = k + 1), df = df)
+  obserwowane <- hist(x, breaks = przedzialy, plot = FALSE)$counts
+  oczekiwane <- diff(pchisq(przedzialy, df = df)) * length(x)
+  chisq.test(obserwowane, p = oczekiwane, rescale.p = TRUE)$p.value < alfa
+}
+
+set.seed(4)
+wyniki_4 <- data.frame()
+for (n in liczby_danych_4) {
+  for (df in stopnie_swobody_4) {
+    for (k in liczby_klas) {
+      odsetek <- mean(replicate(liczba_powtorzen, test_chi_kwadrat(rchisq(n, df), df, k)))
+      wyniki_4 <- rbind(wyniki_4, data.frame(n = n, df = df, klasy = factor(k, levels = liczby_klas), odsetek = odsetek))
+    }
+  }
+}
+```
+
+## Wyniki
+
+```{r}
+wykres_symulacji(wyniki_4, "odsetek", "klasy", "df", "Stopnie swobody",
+                 "Odsetek odrzuceń prawdziwej hipotezy w teście χ²", "Odsetek odrzuceń", "Liczba klas",
+                 rozmiar_testu = TRUE)
+```
+
+## Wnioski
+
+Wyniki badania nie wykazują żadnych uporządkowanych zależności między odsetkiem odrzuceń testu $\chi^2$ a zmieniającymi się parametrami: liczbą danych, liczbą klas i liczbą stopni swobody generowanych rozkładów. Odsetek odrzuceń oscyluje wokół przyjętego poziomu istotności (średnio `r liczba(mean(wyniki_4$odsetek))`), a wahania funkcji wynikają z losowości samej symulacji – poza szarym polem znalazło się `r procent(mean(abs(wyniki_4$odsetek - alfa) > pas_losowosci))` wyników, czyli tyle, ile należy się spodziewać przy prawdziwej hipotezie głównej. Test $\chi^2$ z klasami o równym prawdopodobieństwie dobrze zachowuje więc zadany poziom istotności.
+
+# 5. Test Kołmogorowa-Smirnowa: rozkłady χ² o różnej liczbie stopni swobody
+
+## Opis badania
+
+Za pomocą symulacji zbadano moc dwupróbkowego testu Kołmogorowa-Smirnowa w przypadku, gdy próbki pochodzą z rozkładów $\chi^2$ o różnej liczbie stopni swobody. Pierwsza próbka pochodzi z rozkładu $\chi^2$ o 1 stopniu swobody, a druga z rozkładu $\chi^2$ o $1 + d$ stopniach swobody, przesuniętego o $-d$, dzięki czemu obie mają tę samą wartość oczekiwaną równą 1. Wyniki przedstawiono w zależności od:
+
+- liczby danych,
+- różnicy stopni swobody $d$.
+
+## Symulacja
+
+```{r}
+liczby_danych_ks <- c(10, 20, 50, 100)
+roznice_stopni_swobody <- c(3, 5, 10, 20, 40, 100)
+
+set.seed(5)
+wyniki_5 <- data.frame()
+for (n in liczby_danych_ks) {
+  for (d in roznice_stopni_swobody) {
+    moc <- mean(replicate(liczba_powtorzen, ks.test(rchisq(n, 1), rchisq(n, 1 + d) - d)$p.value < alfa))
+    wyniki_5 <- rbind(wyniki_5, data.frame(n = n, d = d, test = "Kołmogorow-Smirnow", moc = moc))
+  }
+}
+```
+
+## Wyniki
+
+```{r}
+wykres_symulacji(wyniki_5, "moc", "test", "d", "Różnica stopni swobody",
+                 "Moc testu Kołmogorowa-Smirnowa", "Moc testu", "Test") +
+  theme(legend.position = "none")
+```
+
+## Wnioski
+
+Wzrost liczby danych wyraźnie zwiększa moc testu. Na każdym z wykresów (obrazujących sytuacje dla wybranych różnic w stopniach swobody między dwoma rozkładami, z których pochodzą próbki) widać pewien punkt, od którego liczba danych zaczyna mieć coraz bardziej znikomy wpływ na wzrost mocy, gdyż osiąga ona wartości bliskie 1. Punkt ten jest jednak osiągany tym szybciej, im większa jest różnica w stopniach swobody dwóch badanych rozkładów.
+
+# 6. Test Kołmogorowa-Smirnowa: różne odchylenia standardowe
+
+## Opis badania
+
+Za pomocą symulacji zbadano moc dwupróbkowego testu Kołmogorowa-Smirnowa w przypadku, gdy próbki pochodzą z rozkładów normalnych o tej samej wartości oczekiwanej, ale o różnych odchyleniach standardowych. Pierwsza próbka ma odchylenie standardowe równe 1, a druga $1 + d$. Rozważono różne wartości oczekiwane. Wyniki przedstawiono w zależności od:
+
+- liczby danych,
+- różnicy odchyleń standardowych $d$,
+- wartości oczekiwanej obu rozkładów.
+
+## Symulacja
+
+```{r}
+wartosci_oczekiwane <- c(0, 2, 5, 10, 20, 50)
+roznice_odchylen <- c(3, 5, 10, 20, 40, 100)
+
+set.seed(6)
+wyniki_6 <- data.frame()
+for (n in liczby_danych_ks) {
+  for (m in wartosci_oczekiwane) {
+    for (d in roznice_odchylen) {
+      moc <- mean(replicate(liczba_powtorzen, ks.test(rnorm(n, m, 1), rnorm(n, m, 1 + d))$p.value < alfa))
+      wyniki_6 <- rbind(wyniki_6, data.frame(n = n, m = factor(m, levels = wartosci_oczekiwane), d = d, moc = moc))
+    }
+  }
+}
+```
+
+## Wyniki
+
+```{r}
+wykres_symulacji(wyniki_6, "moc", "m", "d", "Różnica odchyleń standardowych",
+                 "Moc testu Kołmogorowa-Smirnowa", "Moc testu", "Wartość oczekiwana")
+```
+
+## Wnioski
+
+Symulacja wykazuje, że zarówno wzrost liczby danych, jak i wzrost różnicy odchyleń standardowych powodują wzrost mocy wykonywanego testu. Wartości oczekiwane obu rozkładów są w każdym przypadku sobie równe, a przesunięcie obu próbek o tę samą wartość nie zmienia statystyki testu, zatem nie ma to żadnego wpływu na wyniki – linie dla różnych wartości oczekiwanych różnią się jedynie losowo.
+
+# 7. Test Kołmogorowa-Smirnowa: różne wartości oczekiwane
+
+## Opis badania
+
+Za pomocą symulacji zbadano moc dwupróbkowego testu Kołmogorowa-Smirnowa w przypadku, gdy próbki pochodzą z rozkładów normalnych o tym samym odchyleniu standardowym, ale różniących się wartościami oczekiwanymi. Rozważono różne wartości odchyleń standardowych. Wyniki przedstawiono w zależności od:
+
+- liczby danych,
+- różnicy wartości oczekiwanych,
+- odchylenia standardowego.
+
+## Symulacja
+
+```{r}
+liczby_danych_7 <- c(10, 20, 50)
+odchylenia_standardowe <- c(3, 7, 10)
+roznice_wartosci_oczekiwanych <- c(1, 2, 5)
+
+set.seed(7)
+wyniki_7 <- data.frame()
+for (n in liczby_danych_7) {
+  for (s in odchylenia_standardowe) {
+    for (m in roznice_wartosci_oczekiwanych) {
+      moc <- mean(replicate(liczba_powtorzen, ks.test(rnorm(n, 0, s), rnorm(n, m, s))$p.value < alfa))
+      wyniki_7 <- rbind(wyniki_7, data.frame(n = n, s = factor(s, levels = odchylenia_standardowe), m = m, moc = moc))
+    }
+  }
+}
+```
+
+## Wyniki
+
+```{r}
+wykres_symulacji(wyniki_7, "moc", "s", "m", "Różnica wartości oczekiwanych",
+                 "Moc testu Kołmogorowa-Smirnowa", "Moc testu", "Odchylenie standardowe")
+```
+
+## Wnioski
+
+Wzrost liczby danych zawsze pozytywnie wpływa na moc testu. Większa różnica między wartościami oczekiwanymi generowanych rozkładów sprawia, że hipoteza główna o równości rozkładów jest częściej odrzucana. Odwrotnie na wyniki wpływa wzrost odchyleń standardowych – przy dużych odchyleniach nierówne, ale bliskie sobie wartości oczekiwane trudniej odróżnić, więc hipoteza główna nie jest tak często odrzucana. O mocy testu decyduje więc w praktyce stosunek różnicy wartości oczekiwanych do odchylenia standardowego.
+
+# 8. Test Kołmogorowa-Smirnowa: błąd I rodzaju dla rozkładów asymetrycznych
+
+## Opis badania
+
+Za pomocą symulacji zbadano odsetek odrzuceń prawdziwej hipotezy głównej w dwupróbkowym teście Kołmogorowa-Smirnowa w przypadku, gdy obie próbki pochodzą z tego samego rozkładu. Rozważono dwa rozkłady asymetryczne: $\chi^2$ oraz F-Snedecora (o tej samej liczbie stopni swobody licznika i mianownika). Wyniki przedstawiono w zależności od:
+
+- liczby danych,
+- liczby stopni swobody rozważanych rozkładów.
+
+## Symulacja
+
+```{r}
+stopnie_swobody_8 <- c(2, 5, 10, 20, 40, 100)
+
+set.seed(8)
+wyniki_8 <- data.frame()
+for (n in liczby_danych) {
+  for (df in stopnie_swobody_8) {
+    chi_kwadrat <- mean(replicate(liczba_powtorzen, ks.test(rchisq(n, df), rchisq(n, df))$p.value < alfa))
+    f_snedecora <- mean(replicate(liczba_powtorzen, ks.test(rf(n, df, df), rf(n, df, df))$p.value < alfa))
+    wyniki_8 <- rbind(wyniki_8, data.frame(n = n, df = df, rozklad = c("χ²", "F-Snedecora"),
+                                           odsetek = c(chi_kwadrat, f_snedecora)))
+  }
+}
+wyniki_8$rozklad <- factor(wyniki_8$rozklad, levels = c("χ²", "F-Snedecora"))
+
+srednio_8 <- tapply(wyniki_8$odsetek, wyniki_8$n, mean)
+```
+
+## Wyniki
+
+```{r}
+wykres_symulacji(wyniki_8, "odsetek", "rozklad", "df", "Stopnie swobody",
+                 "Odsetek odrzuceń prawdziwej hipotezy w teście Kołmogorowa-Smirnowa", "Odsetek odrzuceń", "Rozkład",
+                 rozmiar_testu = TRUE)
+```
+
+## Wnioski
+
+Liczba stopni swobody ani rodzaj rozkładu nie mają wpływu na odsetek odrzuceń prawdziwej hipotezy głównej, a wyniki dla rozkładów $\chi^2$ i F-Snedecora różnią się jedynie losowo. Wynika to z tego, że przy prawdziwej hipotezie głównej rozkład statystyki testu Kołmogorowa-Smirnowa nie zależy od rozkładu, z którego pochodzą dane, o ile jest on ciągły.
+
+Wyraźny jest natomiast wpływ liczby danych. Dla małych prób test jest konserwatywny, tzn. odrzuca prawdziwą hipotezę rzadziej, niż wynikałoby to z poziomu istotności – dla 10 obserwacji średni odsetek odrzuceń wynosi `r liczba(srednio_8[["10"]])`. Statystyka testu przyjmuje wtedy niewiele różnych wartości, więc rzeczywisty rozmiar testu jest mniejszy od zadanego. Wraz ze wzrostem liczby danych odsetek odrzuceń zbliża się do poziomu istotności i dla 500 obserwacji wynosi średnio `r liczba(srednio_8[["500"]])`.
+
+# Podsumowanie
+
+- Spośród badanych testów normalności dla danych z rozkładu t-Studenta najmocniejsze są testy Shapiro-Wilka, Andersona-Darlinga i (dla dużych prób) Jarque-Bera, a najsłabszy jest test Kołmogorowa ze znanymi parametrami.
+- Moc wszystkich testów normalności rośnie z liczbą danych i maleje, gdy rozkład t-Studenta zbliża się do normalnego.
+- Test $\chi^2$ z klasami o równym prawdopodobieństwie zachowuje zadany poziom istotności niezależnie od liczby klas, liczby danych i stopni swobody.
+- Dwupróbkowy test Kołmogorowa-Smirnowa wykrywa zarówno różnice w kształcie, jak i w rozproszeniu oraz położeniu rozkładów, a jego moc szybko rośnie z liczbą danych.
+- Dla małych prób test Kołmogorowa-Smirnowa jest konserwatywny, a wraz ze wzrostem liczby danych jego rozmiar zbliża się do poziomu istotności.

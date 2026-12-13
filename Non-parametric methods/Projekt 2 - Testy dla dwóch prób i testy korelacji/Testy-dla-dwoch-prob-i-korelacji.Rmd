@@ -1,0 +1,511 @@
+---
+title: "Testy dla dwóch prób i testy korelacji – badania symulacyjne"
+author: "Wiktor Wójcik"
+date: "2024-05-30"
+output:
+  rmdformats::downcute:
+    toc_depth: 2
+    df_print: paged
+    code_folding: hide
+    dev: "svglite"
+    mathjax: null
+    pandoc_args: ["--mathml"]
+    version: 5
+    bootswatch: flatly
+---
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+knitr::opts_chunk$set(warning = FALSE, message = FALSE)
+knitr::opts_chunk$set(dev = 'svglite', dev.args = list(bg = "transparent"))
+knitr::opts_chunk$set(fig.width = 10, fig.height = 6.5)
+options(knitr.kable.NA = "–")
+```
+```{css, echo=FALSE}
+h1 {
+  text-align: center;
+}
+
+h4 {
+  text-align: right;
+}
+
+math {
+  font-size: 1.15em;
+}
+
+:root, body, * {
+  scrollbar-color:
+    color-mix(in srgb, var(--text-color) 40%, transparent)
+    var(--page-background) !important;
+
+  scrollbar-width: thin !important;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--page-background);
+}
+
+::-webkit-scrollbar-thumb {
+  background-color:
+    color-mix(in srgb, var(--text-color) 40%, transparent);
+
+  border-radius: 5px;
+  border: 2px solid var(--page-background);
+}
+
+::-webkit-scrollbar-corner {
+  background: var(--page-background);
+}
+```
+```{r, echo=FALSE}
+library(ggplot2)
+library(dplyr)
+library(tidyr)
+library(knitr)
+library(kableExtra)
+
+theme_dynamic <- function() {
+  theme_minimal(base_size = 12) +
+    theme(
+      plot.title = element_text(color = "gray50"),
+      plot.subtitle = element_text(color = "gray50"),
+      axis.title = element_text(color = "gray50"),
+      axis.text = element_text(color = "gray50"),
+      axis.text.x = element_text(color = "gray50"),
+      strip.text = element_text(color = "gray50"),
+      legend.title = element_text(color = "gray50"),
+      legend.text = element_text(color = "gray50"),
+      plot.background = element_rect(fill = "transparent", color = NA),
+      panel.background = element_rect(fill = "transparent", color = NA),
+      legend.background = element_rect(fill = "transparent", color = NA),
+      panel.grid.major = element_blank(),
+      panel.grid.minor = element_line(color = "gray50")
+    )
+}
+
+tytul_wykresu <- function() {
+  theme(plot.title = element_text(size = 14, face = "bold", hjust = 0.5),
+        plot.subtitle = element_text(hjust = 0.5))
+}
+
+tabela <- function(df, podpis = NULL, cyfry = 2, wysokosc = NULL, ...) {
+  wynik <- kbl(df,
+               format = "html",
+               digits = cyfry,
+               align = "c",
+               escape = FALSE,
+               caption = if (!is.null(podpis)) paste0("<div style='text-align:center;'>", podpis, "</div>"),
+               ...) %>%
+    kable_styling(full_width = TRUE, position = "center") %>%
+    row_spec(0, bold = TRUE, color = "white", background = "black")
+  if (nrow(df) > 0) {
+    wynik <- row_spec(wynik, seq_len(nrow(df)), color = "var(--text-color)", background = "var(--background-color)")
+  }
+  if (!is.null(wysokosc)) {
+    wynik <- scroll_box(wynik, width = "100%", height = wysokosc)
+  }
+  wynik
+}
+
+liczba <- function(x, cyfry = 3) {
+  format(round(x, cyfry), decimal.mark = ",", nsmall = cyfry)
+}
+
+procent <- function(x) {
+  paste0(format(round(100 * x, 1), decimal.mark = ",", nsmall = 1), "%")
+}
+
+alfa <- 0.05
+liczba_powtorzen <- 1000
+pas_losowosci <- 1.96 * sqrt(alfa * (1 - alfa) / liczba_powtorzen)
+
+kolory <- c("#5fa8d3", "#b2182b", "#e6a23c", "#59a14f", "#9467bd", "#8c564b")
+
+wykres_symulacji <- function(dane, y, kolor, panel, etykieta_panelu, tytul, os_y, legenda,
+                             rozmiar_testu = FALSE, x = "n") {
+  wykres <- ggplot(dane, aes(x = .data[[x]], y = .data[[y]], color = .data[[kolor]]))
+  if (rozmiar_testu) {
+    wykres <- wykres +
+      annotate("rect", xmin = -Inf, xmax = Inf, ymin = alfa - pas_losowosci, ymax = alfa + pas_losowosci,
+               fill = "gray50", alpha = 0.35) +
+      geom_hline(yintercept = alfa, linetype = "dashed", color = "gray50")
+  }
+  wykres +
+    geom_line(linewidth = 0.9) +
+    geom_point(size = 1.6) +
+    facet_wrap(vars(.data[[panel]]), labeller = as_labeller(function(v) paste0(etykieta_panelu, ": ", v))) +
+    scale_x_log10(breaks = sort(unique(dane[[x]]))) +
+    scale_color_manual(values = kolory) +
+    labs(title = tytul, x = "Liczebność próbek (skala logarytmiczna)", y = os_y, color = legenda) +
+    theme_dynamic() +
+    tytul_wykresu() +
+    theme(legend.position = "bottom")
+}
+```
+
+# Wstęp
+
+Projekt zbiera badania symulacyjne porównujące testy parametryczne z ich nieparametrycznymi odpowiednikami. Pierwsze cztery rozdziały dotyczą porównania dwóch prób: testu t równości dwóch wartości oczekiwanych oraz testu Manna-Whitneya. Funkcja `t.test` domyślnie stosuje wersję Welcha, która nie zakłada równości wariancji, i właśnie w tej wersji test t występuje w całym projekcie. Ostatnie cztery rozdziały dotyczą testów istotności współczynnika korelacji Pearsona i Spearmana dla danych z różnych rozkładów.
+
+Warto pamiętać, że oba testy dla dwóch prób weryfikują inne hipotezy. Test t sprawdza równość wartości oczekiwanych, a test Manna-Whitneya – czy losowo wybrana obserwacja z jednej próby jest z takim samym prawdopodobieństwem większa jak i mniejsza od obserwacji z drugiej próby. Dla rozkładów różniących się rozrzutem lub kształtem hipotezy te nie są równoważne.
+
+We wszystkich badaniach przyjęto poziom istotności $\alpha = 0{,}05$, a każdą kombinację parametrów powtórzono `r liczba_powtorzen` razy. Odsetek odrzuceń otrzymany z symulacji jest obarczony błędem losowym. Jeżeli hipoteza główna jest prawdziwa, w około 95% przypadków odsetek ten powinien mieścić się w przedziale $\alpha \pm 1{,}96\sqrt{\alpha(1-\alpha)/`r liczba_powtorzen`}$, czyli od `r liczba(alfa - pas_losowosci)` do `r liczba(alfa + pas_losowosci)`. Na wykresach dotyczących błędu I rodzaju przedział ten zaznaczono szarym polem. Ziarno generatora liczb losowych jest ustalone w każdym rozdziale, dzięki czemu wyniki są powtarzalne.
+
+```{r}
+odrzucenia_dwoch_prob <- function(x, y) {
+  c(`Test t` = t.test(x, y)$p.value,
+    `Mann-Whitney` = wilcox.test(x, y)$p.value) < alfa
+}
+
+testy_dwoch_prob <- c("Test t", "Mann-Whitney")
+```
+
+# 1. Moc testu t i testu Manna-Whitneya
+
+## Opis badania
+
+Za pomocą symulacji porównano moc testu t równości dwóch wartości oczekiwanych i testu Manna-Whitneya w przypadku, gdy dane pochodzą z dwóch rozkładów normalnych różniących się wartościami oczekiwanymi. Pierwsza próbka pochodzi z rozkładu $N(10, 10)$, a druga z rozkładu $N(12, 10q)$, gdzie $q$ jest ilorazem odchyleń standardowych. Wariant $q = 1$ (równe odchylenia) stanowi punkt odniesienia. Wyniki przedstawiono w zależności od:
+
+- liczby danych,
+- ilorazu odchyleń standardowych.
+
+## Symulacja
+
+```{r}
+liczby_danych_1 <- c(10, 50, 100, 300, 500)
+ilorazy_odchylen <- c(1, 2, 5, 10, 15)
+
+set.seed(11)
+wyniki_1 <- data.frame()
+for (n in liczby_danych_1) {
+  for (q in ilorazy_odchylen) {
+    odrzucenia <- replicate(liczba_powtorzen, odrzucenia_dwoch_prob(rnorm(n, 10, 10), rnorm(n, 12, 10 * q)))
+    wyniki_1 <- rbind(wyniki_1, data.frame(n = n, q = q, test = rownames(odrzucenia), moc = rowMeans(odrzucenia)))
+  }
+}
+wyniki_1$test <- factor(wyniki_1$test, levels = testy_dwoch_prob)
+
+moc_1 <- function(test, n, q) wyniki_1$moc[wyniki_1$test == test & wyniki_1$n == n & wyniki_1$q == q]
+```
+
+## Wyniki
+
+```{r}
+wykres_symulacji(wyniki_1, "moc", "test", "q", "Iloraz odchyleń",
+                 "Moc testu t i testu Manna-Whitneya", "Odsetek odrzuceń", "Test")
+```
+
+## Wnioski
+
+Analiza symulacji pokazuje, że wraz ze wzrostem liczby danych moc obu testów rośnie, co zwiększa ich czułość na wykrywanie różnic między grupami. Przy wyższych ilorazach odchyleń standardowych moc rośnie dużo wolniej, ponieważ ta sama różnica wartości oczekiwanych jest coraz mniejsza w porównaniu z rozrzutem danych – dla 500 obserwacji moc testu t spada z `r liczba(moc_1("Test t", 500, 1))` przy równych odchyleniach do `r liczba(moc_1("Test t", 500, 15))` przy ilorazie 15.
+
+Przy równych odchyleniach standardowych oba testy mają bardzo zbliżoną moc, a dla dużych prób test t jest nieco mocniejszy (dla 500 obserwacji `r liczba(moc_1("Test t", 500, 1))` wobec `r liczba(moc_1("Mann-Whitney", 500, 1))`), co jest zgodne z teorią, ponieważ dla rozkładów normalnych test t jest testem optymalnym. Podobnie jest przy ilorazie odchyleń równym 2. Przy większych różnicach odchyleń (iloraz co najmniej 5) test Manna-Whitneya odrzuca hipotezę główną wyraźnie częściej niż test t. Nie oznacza to jednak, że lepiej wykrywa różnicę wartości oczekiwanych. Test Manna-Whitneya reaguje również na samą różnicę rozrzutu, przez co odrzuca hipotezę główną także wtedy, gdy wartości oczekiwane są równe, co pokazuje kolejny rozdział.
+
+# 2. Błąd I rodzaju przy różnych odchyleniach standardowych
+
+## Opis badania
+
+Za pomocą symulacji zbadano odsetek odrzuceń prawdziwej hipotezy głównej (tzn. błąd I rodzaju) w teście t równości dwóch wartości oczekiwanych i w teście Manna-Whitneya w przypadku, gdy dane w obu próbkach pochodzą z rozkładów normalnych o takiej samej wartości oczekiwanej, lecz różnią się odchyleniami standardowymi. Pierwsza próbka ma odchylenie standardowe równe 1, a druga $1 + d$. W każdym przypadku wyznaczono też empiryczne wartości krytyczne obu statystyk i porównano je z teoretycznymi. Wyniki opisano w zależności od:
+
+- liczby danych w każdej z próbek,
+- różnicy odchyleń standardowych $d$.
+
+Test jest dwustronny, więc empiryczną wartością krytyczną jest kwantyl rzędu 0,95 wartości bezwzględnej statystyki. Dla testu t porównano ją z kwantylem rzędu 0,975 rozkładu t-Studenta o liczbie stopni swobody Welcha (uśrednionej z symulacji). Statystykę Manna-Whitneya $W$ zestandaryzowano do postaci $Z = \dfrac{W - n^2/2}{\sqrt{n^2(2n+1)/12}}$, której teoretyczna wartość krytyczna to 1,96.
+
+## Symulacja
+
+```{r}
+liczby_danych_2 <- c(15, 30, 90, 200, 400)
+roznice_odchylen <- c(1, 5, 10, 30)
+
+set.seed(12)
+wyniki_2 <- data.frame()
+wartosci_krytyczne <- data.frame()
+for (n in liczby_danych_2) {
+  for (d in roznice_odchylen) {
+    symulacja <- replicate(liczba_powtorzen, {
+      x <- rnorm(n, 0, 1)
+      y <- rnorm(n, 0, 1 + d)
+      test_t <- t.test(x, y)
+      test_mw <- wilcox.test(x, y)
+      c(t_odrzucenie = test_t$p.value < alfa,
+        mw_odrzucenie = test_mw$p.value < alfa,
+        t = unname(test_t$statistic),
+        z = unname((test_mw$statistic - n^2 / 2) / sqrt(n^2 * (2 * n + 1) / 12)),
+        df = unname(test_t$parameter))
+    })
+    wyniki_2 <- rbind(wyniki_2, data.frame(n = n, d = d, test = testy_dwoch_prob,
+                                           odsetek = rowMeans(symulacja[c("t_odrzucenie", "mw_odrzucenie"), ])))
+    wartosci_krytyczne <- rbind(wartosci_krytyczne, data.frame(
+      n = n,
+      d = d,
+      t_empiryczna = quantile(abs(symulacja["t", ]), 0.95, names = FALSE),
+      t_teoretyczna = qt(0.975, mean(symulacja["df", ])),
+      z_empiryczna = quantile(abs(symulacja["z", ]), 0.95, names = FALSE),
+      z_teoretyczna = qnorm(0.975)
+    ))
+  }
+}
+wyniki_2$test <- factor(wyniki_2$test, levels = testy_dwoch_prob)
+```
+
+## Wyniki
+
+```{r}
+wykres_symulacji(wyniki_2, "odsetek", "test", "d", "Różnica odchyleń",
+                 "Odsetek odrzuceń prawdziwej hipotezy", "Odsetek odrzuceń", "Test",
+                 rozmiar_testu = TRUE)
+
+tabela(wartosci_krytyczne, podpis = "Empiryczne i teoretyczne wartości krytyczne", cyfry = 3,
+       col.names = c("Liczba danych", "Różnica odchyleń", "Empiryczna", "Teoretyczna", "Empiryczna", "Teoretyczna"),
+       wysokosc = "450px") %>%
+  add_header_above(c(" " = 2, "Test t" = 2, "Test Manna-Whitneya (Z)" = 2))
+```
+
+## Wnioski
+
+W każdym z analizowanych przypadków, niezależnie od wielkości próby, test Manna-Whitneya ma więcej odrzuceń niż test t. Odrzucenia testu t dość stabilnie oscylują wokół wcześniej ustalonego poziomu istotności, natomiast odrzucenia prawdziwej hipotezy w teście Manna-Whitneya wyraźnie zwiększają się wraz ze wzrostem różnicy odchyleń standardowych badanych rozkładów, sięgając `r liczba(max(wyniki_2$odsetek[wyniki_2$test == "Mann-Whitney"]))`.
+
+Potwierdzają to wartości krytyczne. Empiryczne wartości krytyczne statystyki t są bliskie teoretycznym kwantylom rozkładu t-Studenta. Natomiast dla standaryzowanej statystyki Manna-Whitneya we wszystkich przypadkach przekraczają one 1,96 – nieznacznie przy najmniejszej różnicy odchyleń i wyraźnie przy większych, dochodząc do `r liczba(max(wartosci_krytyczne$z_empiryczna), 2)`. Przy różnych wariancjach rozrzut statystyki Manna-Whitneya jest bowiem większy, niż zakłada jej rozkład przy hipotezie głównej, więc korzystanie z teoretycznej wartości krytycznej prowadzi do zbyt częstych odrzuceń.
+
+# 3. Rozkład normalny i rozkład χ²
+
+## Opis badania
+
+Za pomocą symulacji zbadano odsetek odrzuceń hipotezy głównej w teście Manna-Whitneya i w teście t równości dwóch wartości oczekiwanych w przypadku, gdy jedne dane pochodzą z rozkładu normalnego, a drugie z rozkładu $\chi^2$, który nie jest rozkładem symetrycznym. Dane z rozkładu $\chi^2$ o $v$ stopniach swobody zestandaryzowano do postaci $(X - v)/\sqrt{2v}$, dzięki czemu obie próbki mają wartość oczekiwaną 0 i wariancję 1. Wyniki opisano w zależności od:
+
+- liczby danych,
+- liczby stopni swobody generowanego rozkładu $\chi^2$.
+
+## Symulacja
+
+```{r}
+stopnie_swobody_3 <- c(5, 10, 30, 60)
+
+set.seed(13)
+wyniki_3 <- data.frame()
+for (n in liczby_danych_1) {
+  for (v in stopnie_swobody_3) {
+    odrzucenia <- replicate(liczba_powtorzen, odrzucenia_dwoch_prob(rnorm(n), (rchisq(n, v) - v) / sqrt(2 * v)))
+    wyniki_3 <- rbind(wyniki_3, data.frame(n = n, v = v, test = rownames(odrzucenia), odsetek = rowMeans(odrzucenia)))
+  }
+}
+wyniki_3$test <- factor(wyniki_3$test, levels = testy_dwoch_prob)
+
+odsetek_3 <- function(test, n, v) wyniki_3$odsetek[wyniki_3$test == test & wyniki_3$n == n & wyniki_3$v == v]
+```
+
+## Wyniki
+
+```{r}
+wykres_symulacji(wyniki_3, "odsetek", "test", "v", "Stopnie swobody",
+                 "Odsetek odrzuceń: rozkład normalny i rozkład χ²", "Odsetek odrzuceń", "Test",
+                 rozmiar_testu = TRUE)
+```
+
+## Wnioski
+
+Test t nie reaguje znacząco ani na zmiany w liczbie stopni swobody, ani na wzrost liczby danych, a jego odsetek odrzuceń utrzymuje się w okolicy poziomu istotności. Wartości oczekiwane obu próbek są równe, więc jest to zgodne z oczekiwaniami. Z kolei test Manna-Whitneya wykazuje rosnący odsetek odrzuceń w miarę zwiększania się liczby danych (dla 5 stopni swobody od `r liczba(odsetek_3("Mann-Whitney", 10, 5))` przy 10 obserwacjach do `r liczba(odsetek_3("Mann-Whitney", 500, 5))` przy 500), ale jednocześnie odsetek ten maleje, gdy wzrastają stopnie swobody.
+
+Wynika to z asymetrii rozkładu $\chi^2$. Jego mediana jest mniejsza od wartości oczekiwanej, więc po standaryzacji obserwacje z rozkładu $\chi^2$ częściej są mniejsze od obserwacji z rozkładu normalnego, niż większe. Hipoteza główna testu Manna-Whitneya nie jest więc spełniona, a test coraz skuteczniej wykrywa tę różnicę wraz ze wzrostem liczby danych. Ze wzrostem liczby stopni swobody rozkład $\chi^2$ staje się coraz bardziej symetryczny, więc różnica ta zanika.
+
+# 4. Rozkłady χ² o różnej liczbie stopni swobody
+
+## Opis badania
+
+Za pomocą symulacji zbadano odsetek odrzuceń hipotezy o równości wartości oczekiwanych w teście Manna-Whitneya i w teście t w przypadku, gdy dane pochodzą z rozkładów $\chi^2$ o różnej liczbie stopni swobody. Pierwsza próbka pochodzi z rozkładu $\chi^2$ o 2 stopniach swobody, a druga z rozkładu $\chi^2$ o $k$ stopniach swobody, przesuniętego tak, by miał tę samą wartość oczekiwaną równą 2. Wariant $k = 2$ oznacza dwie próbki z tego samego rozkładu. Zbadano też wpływ standaryzacji danych, czyli przekształcenia każdej próbki do postaci $(X - k)/\sqrt{2k}$ według parametrów jej rozkładu, po którym obie próbki mają wartość oczekiwaną 0 i wariancję 1. Wyniki opisano w zależności od:
+
+- liczby danych,
+- liczby stopni swobody drugiego rozkładu.
+
+## Symulacja
+
+```{r}
+liczby_danych_4 <- c(10, 20, 50, 75, 100)
+stopnie_swobody_4 <- c(2, 5, 10, 20, 40, 100)
+
+set.seed(14)
+wyniki_4 <- data.frame()
+for (n in liczby_danych_4) {
+  for (k in stopnie_swobody_4) {
+    odrzucenia <- replicate(liczba_powtorzen, {
+      x <- rchisq(n, 2)
+      y <- rchisq(n, k) - k + 2
+      x_stand <- (x - 2) / 2
+      y_stand <- (y - 2) / sqrt(2 * k)
+      c(odrzucenia_dwoch_prob(x, y), odrzucenia_dwoch_prob(x_stand, y_stand))
+    })
+    wyniki_4 <- rbind(wyniki_4, data.frame(
+      n = n, k = k,
+      test = c("Test t", "Mann-Whitney", "Test t (standaryzacja)", "Mann-Whitney (standaryzacja)"),
+      odsetek = rowMeans(odrzucenia)
+    ))
+  }
+}
+wyniki_4$test <- factor(wyniki_4$test, levels = c("Test t", "Test t (standaryzacja)", "Mann-Whitney", "Mann-Whitney (standaryzacja)"))
+
+odsetek_4 <- function(test, n, k) wyniki_4$odsetek[wyniki_4$test == test & wyniki_4$n == n & wyniki_4$k == k]
+```
+
+## Wyniki
+
+```{r, fig.height=7}
+wykres_symulacji(wyniki_4, "odsetek", "test", "k", "Stopnie swobody drugiego rozkładu",
+                 "Odsetek odrzuceń: rozkłady χ² o różnej liczbie stopni swobody", "Odsetek odrzuceń", "Test",
+                 rozmiar_testu = TRUE) +
+  scale_color_manual(values = c("#5fa8d3", "#59a14f", "#e6a23c", "#b2182b")) +
+  guides(color = guide_legend(nrow = 2))
+```
+
+## Wnioski
+
+Dla $k = 2$ obie próbki pochodzą z tego samego rozkładu, więc oba testy, z standaryzacją i bez niej, odrzucają hipotezę główną z częstością bliską poziomowi istotności. Test t zachowuje ten poziom również wtedy, gdy rozkłady różnią się liczbą stopni swobody, a standaryzacja nie ma na niego widocznego wpływu.
+
+Inaczej zachowuje się test Manna-Whitneya. Bez standaryzacji odrzuca on hipotezę główną wyraźnie częściej, niż wynikałoby to z poziomu istotności, i to tym częściej, im więcej jest danych – dla 100 obserwacji i 5 stopni swobody odsetek odrzuceń wynosi `r liczba(odsetek_4("Mann-Whitney", 100, 5))`. Rozkłady o tej samej wartości oczekiwanej różnią się bowiem rozrzutem i kształtem, a test Manna-Whitneya na to reaguje. Standaryzacja wyrównuje wariancje, dzięki czemu dla niewielkich różnic w liczbie stopni swobody odsetek odrzuceń wraca w okolice poziomu istotności (`r liczba(odsetek_4("Mann-Whitney (standaryzacja)", 100, 5))` w tym samym przypadku). Nie usuwa jednak różnicy w kształcie rozkładów – im bardziej różnią się one asymetrią, tym częściej standaryzowany test odrzuca hipotezę (dla 100 obserwacji i 100 stopni swobody `r liczba(odsetek_4("Mann-Whitney (standaryzacja)", 100, 100))`). Standaryzacja ma więc wpływ na wyniki testu Manna-Whitneya, ale nie testu t.
+
+# 5. Test istotności korelacji: rozkłady normalne
+
+## Opis badania
+
+Za pomocą symulacji zbadano odsetek odrzuceń prawdziwej hipotezy głównej (tzn. błąd I rodzaju) w teście istotności współczynnika korelacji w przypadku, gdy dane pochodzą z rozkładów normalnych o różnych parametrach. Pierwsza zmienna pochodzi z rozkładu $N(0, 1)$, a druga, generowana niezależnie od pierwszej, z rozkładu $N(k, 1 + k)$, dzięki czemu hipoteza główna o braku korelacji jest spełniona. Porównano wyniki dla współczynników korelacji Pearsona i Spearmana w zależności od:
+
+- liczby danych,
+- parametrów rozkładów.
+
+```{r}
+odrzucenia_korelacji <- function(x, y) {
+  c(Pearson = cor.test(x, y, method = "pearson")$p.value,
+    Spearman = cor.test(x, y, method = "spearman")$p.value) < alfa
+}
+
+symulacja_korelacji <- function(ziarno, liczby_danych, parametry, generuj) {
+  set.seed(ziarno)
+  wyniki <- data.frame()
+  for (n in liczby_danych) {
+    for (p in parametry) {
+      odrzucenia <- replicate(liczba_powtorzen, do.call(odrzucenia_korelacji, generuj(n, p)))
+      wyniki <- rbind(wyniki, data.frame(n = n, parametr = p, test = rownames(odrzucenia), odsetek = rowMeans(odrzucenia)))
+    }
+  }
+  wyniki$test <- factor(wyniki$test, levels = c("Pearson", "Spearman"))
+  wyniki
+}
+
+poza_pasem <- function(wyniki) mean(abs(wyniki$odsetek - alfa) > pas_losowosci)
+```
+
+## Symulacja
+
+```{r}
+wyniki_5 <- symulacja_korelacji(15, c(15, 30, 90, 200, 400), c(1, 5, 10, 15),
+                                function(n, k) list(rnorm(n, 0, 1), rnorm(n, k, 1 + k)))
+```
+
+## Wyniki
+
+```{r}
+wykres_symulacji(wyniki_5, "odsetek", "test", "parametr", "Parametr k",
+                 "Odsetek odrzuceń w testach istotności korelacji", "Odsetek odrzuceń", "Współczynnik",
+                 rozmiar_testu = TRUE)
+```
+
+## Wnioski
+
+Funkcje na wykresach zachowują się nieregularnie, jednak wahania te wynikają z losowości samej symulacji: odsetek odrzuceń dla obu współczynników oscyluje wokół przyjętego poziomu istotności, a poza szarym polem znalazło się tylko `r procent(poza_pasem(wyniki_5))` wyników. Ani liczba danych, ani parametry rozkładów nie mają więc wpływu na odsetek odrzuceń hipotezy głównej, a oba testy dobrze zachowują zadany poziom istotności.
+
+# 6. Test istotności korelacji: rozkłady χ²
+
+## Opis badania
+
+Za pomocą symulacji zbadano odsetek odrzuceń prawdziwej hipotezy głównej w teście istotności współczynnika korelacji w przypadku, gdy dane pochodzą z rozkładów $\chi^2$ o różnych stopniach swobody. Pierwsza zmienna pochodzi z rozkładu $\chi^2$ o 2 stopniach swobody, a druga, niezależna od niej, z rozkładu $\chi^2$ o $2 + d$ stopniach swobody. Porównano wyniki dla współczynników korelacji Pearsona i Spearmana w zależności od:
+
+- liczby danych,
+- różnicy stopni swobody $d$.
+
+## Symulacja
+
+```{r}
+wyniki_6 <- symulacja_korelacji(16, c(10, 20, 100, 300, 500), c(1, 2, 5, 10, 20, 40),
+                                function(n, d) list(rchisq(n, 2), rchisq(n, 2 + d)))
+```
+
+## Wyniki
+
+```{r}
+wykres_symulacji(wyniki_6, "odsetek", "test", "parametr", "Różnica stopni swobody",
+                 "Odsetek odrzuceń w testach istotności korelacji", "Odsetek odrzuceń", "Współczynnik",
+                 rozmiar_testu = TRUE)
+```
+
+## Wnioski
+
+Podobnie jak dla rozkładów normalnych, nieregularne zachowanie funkcji na wykresach wynika z losowości symulacji, a nie z badanych parametrów. Ani liczba stopni swobody, ani liczba danych nie ma wpływu na odsetek odrzuceń hipotezy głównej, który dla obu współczynników jest bliski poziomowi istotności (poza szarym polem znalazło się `r procent(poza_pasem(wyniki_6))` wyników). Mimo asymetrii rozkładów $\chi^2$ test istotności korelacji Pearsona zachowuje więc zadany poziom istotności.
+
+# 7. Test istotności korelacji: rozkłady t-Studenta
+
+## Opis badania
+
+Za pomocą symulacji zbadano odsetek odrzuceń prawdziwej hipotezy głównej w teście istotności współczynnika korelacji w przypadku, gdy dane pochodzą z rozkładu o grubych ogonach, czyli z rozkładu t-Studenta. Pierwsza zmienna pochodzi z rozkładu t-Studenta o 3 stopniach swobody, a druga, niezależna od niej, z rozkładu o $3 + d$ stopniach swobody. Porównano wyniki dla współczynników korelacji Pearsona i Spearmana w zależności od:
+
+- liczby danych,
+- różnicy stopni swobody $d$.
+
+## Symulacja
+
+```{r}
+wyniki_7 <- symulacja_korelacji(17, c(10, 20, 100, 300, 500), c(1, 2, 5, 10, 20, 40),
+                                function(n, d) list(rt(n, 3), rt(n, 3 + d)))
+```
+
+## Wyniki
+
+```{r}
+wykres_symulacji(wyniki_7, "odsetek", "test", "parametr", "Różnica stopni swobody",
+                 "Odsetek odrzuceń w testach istotności korelacji", "Odsetek odrzuceń", "Współczynnik",
+                 rozmiar_testu = TRUE)
+```
+
+## Wnioski
+
+Z powodu nieregularnego zachowania obu funkcji na wszystkich wykresach ich interpretacja może się wydawać trudna, jednak wahania te mieszczą się w granicach losowości symulacji (poza szarym polem znalazło się `r procent(poza_pasem(wyniki_7))` wyników). Ani liczba stopni swobody, ani liczba danych nie mają wyraźnego wpływu na odsetek odrzuceń hipotezy głównej, a wartości funkcji są zbliżone do przyjętego poziomu istotności. Grube ogony rozkładu t-Studenta nie zaburzają więc rozmiaru żadnego z testów, gdy zmienne są niezależne.
+
+# 8. Test istotności korelacji: rozkłady χ² i −χ²
+
+## Opis badania
+
+Za pomocą symulacji zbadano odsetek odrzuceń prawdziwej hipotezy głównej w teście istotności współczynnika korelacji w przypadku, gdy jedna zmienna pochodzi z rozkładu $\chi^2$, a druga, niezależna od niej, z rozkładu $-\chi^2$ (tzn. generujemy dane z rozkładu $\chi^2$ i mnożymy je przez $-1$). Obie zmienne mają rozkłady o tej samej liczbie stopni swobody, ale przeciwnej asymetrii. Porównano wyniki dla współczynników korelacji Pearsona i Spearmana w zależności od:
+
+- liczby danych,
+- liczby stopni swobody generowanego rozkładu $\chi^2$.
+
+## Symulacja
+
+```{r}
+wyniki_8 <- symulacja_korelacji(18, c(10, 20, 100, 300, 500), c(2, 5, 10, 20, 40, 100),
+                                function(n, df) list(rchisq(n, df), -rchisq(n, df)))
+```
+
+## Wyniki
+
+```{r}
+wykres_symulacji(wyniki_8, "odsetek", "test", "parametr", "Stopnie swobody",
+                 "Odsetek odrzuceń w testach istotności korelacji", "Odsetek odrzuceń", "Współczynnik",
+                 rozmiar_testu = TRUE)
+```
+
+## Wnioski
+
+Liczba stopni swobody rozkładów $\chi^2$ i $-\chi^2$ oraz liczba wygenerowanych danych nie mają konkretnego wpływu na błąd I rodzaju testu istotności współczynnika korelacji. Obserwowane funkcje zachowują się nieregularnie, ale wahania mieszczą się w granicach losowości symulacji (poza szarym polem znalazło się `r procent(poza_pasem(wyniki_8))` wyników). Wyniki obu metod badania współczynnika korelacji charakteryzują się podobnym poziomem nieregularności, a odsetek odrzuceń oscyluje wokół przyjętego poziomu istotności.
+
+# Podsumowanie
+
+- Gdy dane pochodzą z rozkładów normalnych o równych wariancjach, oba testy mają zbliżoną moc, a dla dużych prób test t jest nieco mocniejszy od testu Manna-Whitneya.
+- Test t w wersji Welcha zachowuje zadany poziom istotności we wszystkich badanych sytuacjach, w których wartości oczekiwane są równe – także przy różnych wariancjach i asymetrycznych rozkładach.
+- Test Manna-Whitneya nie jest testem równości wartości oczekiwanych. Reaguje na różnice w rozrzucie i kształcie rozkładów, więc przy równych wartościach oczekiwanych może odrzucać hipotezę główną znacznie częściej niż na poziomie istotności.
+- Standaryzacja danych nie wpływa na test t, ale zmienia wyniki testu Manna-Whitneya: zmniejsza liczbę odrzuceń wynikających z różnicy wariancji, lecz nie usuwa wpływu różnicy w kształcie rozkładów.
+- Testy istotności współczynników korelacji Pearsona i Spearmana zachowują zadany poziom istotności dla niezależnych zmiennych z rozkładów normalnych, $\chi^2$, t-Studenta i $-\chi^2$, niezależnie od liczby danych i parametrów rozkładów.
