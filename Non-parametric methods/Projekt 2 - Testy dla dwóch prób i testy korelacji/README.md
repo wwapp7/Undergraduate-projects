@@ -1,6 +1,6 @@
 # Project 2: Two-sample and correlation tests – simulation studies
 
-[View the full interactive HTML report](https://wwapp7.github.io/Undergraduate-projects/Non-parametric%20methods/Projekt%202%20-%20Testy%20dla%20dwo%CC%81ch%20pro%CC%81b%20i%20testy%20korelacji/Testy-dla-dwoch-prob-i-korelacji.html)
+[View the full interactive HTML report](https://wwapp7.github.io/Undergraduate-projects/Non-parametric%20methods/Projekt%202%20-%20Testy%20dla%20dw%C3%B3ch%20pr%C3%B3b%20i%20testy%20korelacji/Testy-dla-dwoch-prob-i-korelacji.html)
 
 A set of Monte Carlo simulation studies in R Markdown. It compares parametric tests with their non-parametric counterparts: Welch's t-test with the Mann–Whitney test, and Pearson's with Spearman's correlation tests.
 
