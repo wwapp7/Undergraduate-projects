@@ -1,5 +1,7 @@
 # Impact of the 2008–2009 financial crisis on selected countries
 
+[View the full interactive HTML report](https://wwapp7.github.io/Undergraduate-projects/Introduction%20to%20data%20analysis/Projekt%20zaliczeniowy/Wplyw-kryzysu-z-lat-2008-2009.html)
+
 A data analysis project in R Markdown. It compares GDP per capita, unemployment, foreign direct investment and income inequality in 2007 (before the crisis) and 2010 (after its sharpest phase), and checks whether the impact of the crisis depended on a country's level of economic development.
 
 The report is written in Polish.
