@@ -1,11 +1,8 @@
 # Travelling Salesman Problem – Comparison of Optimisation Algorithms
 
+[View the full report](Problem-komiwojazera.pdf)
+
 A comparison of seven heuristics and metaheuristics for the symmetric Travelling Salesman Problem on three classic TSPLIB instances. Every algorithm was run over a grid of its parameters, and all saved tours were re-verified against the distance matrices. Solution quality is measured as the gap to the known optimum.
-
-**Authors:** Katarzyna Wróbel, Mateusz Włoczek, Wiktor Wójcik
-**Course:** Computational Intelligence (Inteligencja obliczeniowa), AGH University of Krakow, Faculty of Management, January 2025
-
-📄 **Report (Polish):** [Problem-komiwojazera.pdf](Problem-komiwojazera.pdf)
 
 ## Instances
 
@@ -97,7 +94,6 @@ Median gap to the optimum in the variant analysis:
 Projekt 1 - Problem komiwojażera/
 ├── Problem-komiwojazera.Rmd          # analysis report (R Markdown → PDF)
 ├── Problem-komiwojazera.pdf          # rendered report
-├── wciecia.lua                       # Pandoc filter: paragraph indentation
 ├── requirements.txt
 ├── algorytmy/
 │   ├── nn.py                         # nearest neighbour
@@ -150,3 +146,10 @@ The report needs R with the packages `rmarkdown`, `knitr`, `dplyr`, `tidyr`, `re
 ```r
 rmarkdown::render("Problem-komiwojazera.Rmd")
 ```
+## Course
+
+Computational Intelligence (Inteligencja obliczeniowa), AGH University of Krakow, Faculty of Management, January 2025
+
+## Authors
+
+Katarzyna Wróbel, Mateusz Włoczek, Wiktor Wójcik
