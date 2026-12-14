@@ -1,11 +1,8 @@
 # Handwritten Digit Recognition – Neural Network on MNIST
 
+[View full report](Siec-neuronowa-MNIST.pdf)
+
 A study of how the hyperparameters of a simple feed-forward neural network, written from scratch in NumPy, affect its accuracy in recognising handwritten digits from the MNIST dataset. A total of 576 networks were trained, and their results were analysed in an R Markdown report.
-
-**Authors:** Katarzyna Wróbel, Mateusz Włoczek, Wiktor Wójcik
-**Course:** Computational Intelligence (Inteligencja obliczeniowa), AGH University of Krakow, Faculty of Management, January 2025
-
-📄 **Report (Polish):** [Siec-neuronowa-MNIST.pdf](Siec-neuronowa-MNIST.pdf)
 
 ## Network
 
@@ -86,3 +83,11 @@ The report is written in R Markdown and rendered to PDF with XeLaTeX and the [Ei
 ```r
 rmarkdown::render("Siec-neuronowa-MNIST.Rmd")
 ```
+
+## Course 
+
+Computational Intelligence (Inteligencja obliczeniowa), AGH University of Krakow, Faculty of Management, January 2025
+
+## Authors
+
+Katarzyna Wróbel, Mateusz Włoczek, Wiktor Wójcik
