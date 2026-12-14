@@ -1,0 +1,695 @@
+---
+title: "Problem komiwojażera"
+subtitle: "Porównanie algorytmów optymalizacyjnych"
+author: "Katarzyna Wróbel, Mateusz Włoczek, Wiktor Wójcik"
+date: "Styczeń 2025"
+output:
+  pdf_document:
+    template: eisvogel
+    latex_engine: xelatex
+    toc: false
+    number_sections: true
+    fig_caption: true
+    pandoc_args: ["--lua-filter=wciecia.lua"]
+mainfont: "Times New Roman"
+sansfont: "Times New Roman"
+header-includes:
+  - \usepackage{polyglossia}
+  - \setdefaultlanguage{polish}
+  - \AtBeginDocument{\renewcommand{\tablename}{Tabela}}
+  - \AtBeginDocument{\renewcommand{\figurename}{Rysunek}}
+  - \usepackage{graphicx}
+  - \usepackage{float}
+  - \usepackage{placeins}
+  - \usepackage{tocloft}
+  - \usepackage{booktabs}
+  - \usepackage{colortbl}
+  - \usepackage{xcolor}
+  - \renewcommand{\cftsecfont}{}
+  - \renewcommand{\cftsecpagefont}{}
+  - \setlength{\cftsubsecindent}{1.5em}
+  - \renewcommand{\cftsecleader}{\cftdotfill{\cftdotsep}}
+  - \renewcommand{\cftsubsecleader}{\cftdotfill{\cftdotsep}}
+  - \setlength{\parskip}{0.6em}
+---
+
+```{=latex}
+\begin{titlepage}
+\centering
+\vspace*{1cm}
+\includegraphics[width=0.22\textwidth]{img/logo_agh.png}
+
+\vspace{1cm}
+{\large AKADEMIA GÓRNICZO–HUTNICZA IM. STANISŁAWA STASZICA W KRAKOWIE}
+
+\vspace{0.5cm}
+{\large WYDZIAŁ ZARZĄDZANIA}
+
+\vspace{1.2cm}
+{\LARGE \textbf{Problem komiwojażera}}
+
+\vspace{0.3cm}
+{\Large Porównanie algorytmów optymalizacyjnych}
+
+\vspace{0.5cm}
+{\Large Inteligencja obliczeniowa}
+
+\vfill
+\begin{flushleft}
+\Large Autorzy: \hfill Katarzyna Wróbel, Mateusz Włoczek, Wiktor Wójcik \\[0.3cm]
+\Large Kierunek studiów: \hfill Informatyka i Ekonometria \\[0.3cm]
+\end{flushleft}
+\vfill
+{\textit{\large Kraków, 2025}}
+\end{titlepage}
+
+\clearpage
+\renewcommand{\contentsname}{Spis treści}
+\tableofcontents
+\clearpage
+```
+
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE, warning = FALSE, message = FALSE,
+                      dev = "cairo_pdf", fig.align = "center", fig.pos = "H",
+                      fig.width = 6.5, fig.height = 3.4, out.extra = "")
+options(knitr.kable.NA = "")
+
+library(dplyr)
+library(tidyr)
+library(readr)
+library(ggplot2)
+library(kableExtra)
+library(scales)
+library(patchwork)
+library(forcats)
+library(stringr)
+
+czcionka <- "Times New Roman"
+paleta <- c("#1f5f8b", "#c0392b", "#e6a23c", "#2e8b57", "#7b4f9d", "#5d6d7e")
+
+theme_projekt <- function(base_size = 10.5) {
+  theme_minimal(base_size = base_size, base_family = czcionka) +
+    theme(
+      panel.grid.minor = element_blank(),
+      strip.text = element_text(face = "bold"),
+      legend.position = "bottom",
+      plot.title = element_text(face = "bold", hjust = 0.5)
+    )
+}
+theme_set(theme_projekt())
+update_geom_defaults("text", list(family = czcionka))
+
+liczba <- function(x, d = 2) {
+  formatC(x, format = "f", digits = d, big.mark = " ", decimal.mark = ",")
+}
+proc <- function(x, d = 2) paste0(liczba(x, d), "%")
+lista <- function(x, d = 1) paste(liczba(x, d), collapse = "; ")
+lista_p <- function(x, d = 1) paste(proc(x, d), collapse = ", ")
+
+tabela <- function(df, podpis, align = c("l", rep("r", ncol(df) - 1)), ...) {
+  kbl(df, format = "latex", booktabs = TRUE, caption = podpis,
+      linesep = "", align = align, ...) %>%
+    kable_styling(latex_options = c("striped", "hold_position"),
+                  stripe_color = "gray!12", font_size = 9)
+}
+
+fmt_v <- function(v) {
+  if (is.numeric(v)) format(v, big.mark = " ", decimal.mark = ",", scientific = FALSE,
+                            trim = TRUE, drop0trailing = TRUE)
+  else as.character(v)
+}
+wartosci <- function(df, kol) sapply(c(48, 76, 127), function(m) {
+  v <- sort(unique(df[[kol]][df$miasta == m]))
+  if (length(v) == 0) "–" else paste(fmt_v(v), collapse = ", ")
+})
+siatka <- function(df, kolumny, podpis, powtorzenia, stale = NULL) {
+  t <- bind_rows(lapply(names(kolumny), function(n) {
+    w <- wartosci(df, kolumny[[n]])
+    tibble(Parametr = n, `48 miast` = w[1], `76 miast` = w[2], `127 miast` = w[3])
+  }))
+  if (!is.null(stale)) t <- bind_rows(t, stale)
+  n <- sapply(c(48, 76, 127), function(m) sum(df$miasta == m))
+  n <- ifelse(n == 0, "–", liczba(n, 0))
+  t <- bind_rows(t,
+                 tibble(Parametr = "Powtórzenia kombinacji", `48 miast` = powtorzenia[1],
+                        `76 miast` = powtorzenia[2], `127 miast` = powtorzenia[3]),
+                 tibble(Parametr = "Liczba przebiegów", `48 miast` = n[1], `76 miast` = n[2], `127 miast` = n[3]))
+  tabela(t, podpis, align = c("l", "l", "l", "l")) %>%
+    column_spec(1, width = "3.6cm") %>%
+    column_spec(2:4, width = "3.5cm")
+}
+stala <- function(nazwa, wartosc) tibble(Parametr = nazwa, `48 miast` = wartosc, `76 miast` = wartosc, `127 miast` = wartosc)
+
+optimum <- c(`48` = 10628, `76` = 108159, `127` = 118282)
+instancje <- c(`48` = "48 miast (att48)", `76` = "76 miast (pr76)", `127` = "127 miast (bier127)")
+etykieta <- function(m) factor(instancje[as.character(m)], levels = instancje)
+luka <- function(d, m) (d / optimum[as.character(m)] - 1) * 100
+
+wczytaj <- function(plik) read_csv(file.path("wyniki", plik), show_col_types = FALSE)
+
+solver <- wczytaj("solver.csv") %>% mutate(luka = luka(odleglosc, miasta), start = round(odleglosc_poczatkowa))
+nn <- wczytaj("nn.csv") %>% mutate(luka = luka(odleglosc, miasta), czas_s = czas_min * 60)
+hc <- wczytaj("wspinaczka.csv") %>% mutate(luka = luka(odleglosc, miasta))
+sa <- wczytaj("wyzarzanie.csv") %>% mutate(luka = luka(odleglosc, miasta), start = round(odleglosc_poczatkowa))
+tabu <- wczytaj("tabu.csv") %>% mutate(luka = luka(odleglosc, miasta), czas_s = czas_min * 60,
+                                       start = round(odleglosc_poczatkowa))
+ga1 <- wczytaj("GA_podstawowy.csv") %>%
+  mutate(luka = luka(odleglosc, miasta), luka_zapisana = luka(odleglosc_zapisana, miasta))
+ga2 <- wczytaj("GA_modyfikacje_siatka.csv") %>% mutate(luka_zapisana = luka(odleglosc_zapisana, miasta))
+gak <- wczytaj("GA_modyfikacje_warianty.csv") %>% mutate(luka = luka(odleglosc, miasta))
+aco <- wczytaj("mrowkowy.csv") %>% mutate(luka = luka(odleglosc, miasta))
+
+macierz <- function(m) {
+  x <- as.matrix(readxl::read_excel(sprintf("data/Dane_TSP_%d.xlsx", m))[, -1])
+  x[is.na(x)] <- 0
+  unname(x)
+}
+dlugosc <- function(trasa, d) sum(d[cbind(trasa, c(trasa[-1], trasa[1]))])
+
+nn_best <- nn %>% group_by(miasta) %>% summarise(nn = min(odleglosc))
+```
+
+# Wstęp
+
+Problem komiwojażera (ang. *Travelling Salesman Problem*, TSP) polega na wyznaczeniu najkrótszej zamkniętej trasy, która przechodzi dokładnie raz przez każde z $n$ miast i wraca do miasta startowego. Jest to jeden z najlepiej zbadanych problemów optymalizacji kombinatorycznej. Należy do klasy problemów NP-trudnych, a liczba możliwych tras rośnie jak $(n-1)!/2$, dlatego już dla kilkudziesięciu miast przegląd wszystkich rozwiązań jest niewykonalny. W praktyce stosuje się więc heurystyki i metaheurystyki, które w rozsądnym czasie znajdują rozwiązania bliskie optymalnemu.
+
+Celem pracy było porównanie siedmiu metod rozwiązywania symetrycznego problemu komiwojażera pod względem jakości znajdowanych tras oraz czasu obliczeń, z uwzględnieniem wpływu ich parametrów. Badaniu poddano:
+
+* dodatek Solver programu Microsoft Excel (algorytm ewolucyjny), traktowany jako punkt odniesienia;
+* algorytm najbliższego sąsiada;
+* iteracyjną wspinaczkę z multistartem;
+* symulowane wyżarzanie;
+* przeszukiwanie z zakazami (Tabu Search);
+* algorytm genetyczny;
+* algorytm mrówkowy.
+
+Dla algorytmu genetycznego zbadano dodatkowo trzy modyfikacje operatora krzyżowania. Oceniono zarówno ich łączny efekt, jak i wkład każdej z nich z osobna.
+
+# Metodyka badania
+
+## Instancje testowe
+
+Badanie przeprowadzono dla trzech instancji liczących 48, 76 i 127 miast. Są to klasyczne instancje z biblioteki TSPLIB, dla których znane są długości tras optymalnych (tabela \ref{tab:instancje}). Pozwoliło to oceniać algorytmy nie tylko względem siebie, ale również względem rozwiązania optymalnego.
+
+```{r instancje}
+tab <- tibble(miasta = c(48, 76, 127)) %>%
+  mutate(
+    Instancja = c("att48", "pr76", "bier127"),
+    `Typ odległości` = c("pseudoeuklidesowa (całkowita)", "euklidesowa", "euklidesowa"),
+    `Trasa 1, 2, ..., n` = sapply(miasta, function(m) dlugosc(1:m, macierz(m))),
+    `Długość optymalna` = optimum[as.character(miasta)]
+  ) %>%
+  transmute(`Liczba miast` = miasta, Instancja, `Typ odległości`,
+            `Trasa 1, 2, ..., n` = liczba(`Trasa 1, 2, ..., n`, 0),
+            `Długość optymalna` = liczba(`Długość optymalna`, 0))
+tabela(tab, "Badane instancje problemu komiwojażera", align = c("r", "l", "l", "r", "r"))
+```
+
+## Miara jakości
+
+Jakość rozwiązania mierzono za pomocą **luki względem optimum**:
+$$\text{luka} = \frac{L - L^*}{L^*}\cdot 100\%,$$
+gdzie $L$ to długość znalezionej trasy, a $L^*$ to długość trasy optymalnej. Luka równa 0% oznacza znalezienie rozwiązania optymalnego. Dla instancji bier127 długość optymalna z TSPLIB dotyczy odległości zaokrąglanych do liczb całkowitych, dlatego przy odległościach niezaokrąglonych luka jest wartością przybliżoną.
+
+## Przebieg eksperymentu
+
+Dla każdego algorytmu zdefiniowano siatkę wartości parametrów i uruchomiono go dla wszystkich ich kombinacji. Algorytmy zawierające element losowy uruchamiano wielokrotnie dla tej samej kombinacji parametrów. Algorytmy deterministyczne, czyli metodę najbliższego sąsiada oraz Tabu Search przy ustalonej trasie początkowej, uruchamiano jednokrotnie. Siatki parametrów i liczby powtórzeń podano w podrozdziałach poświęconych poszczególnym metodom.
+
+Wszystkie zapisane trasy zweryfikowano, wyznaczając ponownie ich długość na podstawie macierzy odległości. Czasy obliczeń mierzono na komputerach o różnej konfiguracji i w różnych warunkach pracy, dlatego należy je traktować orientacyjnie: pozwalają porównywać rzędy wielkości, ale nie niewielkie różnice.
+
+# Wyniki dla poszczególnych algorytmów
+
+## Solver w programie Excel
+
+Dodatek Solver programu Microsoft Excel (metoda ewolucyjna) uruchamiano wielokrotnie z różnych tras początkowych (tabela \ref{tab:solver-siatka}).
+
+```{r solver-siatka}
+siatka(solver, list(`Długość trasy początkowej` = "start"), "Plan eksperymentu dla Solvera",
+       powtorzenia = c("–", "–", "–"))
+```
+
+```{r solver}
+tab <- solver %>% group_by(miasta) %>%
+  summarise(`Najlepsza długość` = min(odleglosc), `Najlepsza luka` = min(luka), `Mediana luki` = median(luka),
+            `Średni czas [s]` = mean(czas_s)) %>%
+  mutate(`Najlepsza długość` = liczba(`Najlepsza długość`, 0),
+         across(c(`Najlepsza luka`, `Mediana luki`), ~ proc(.x)),
+         `Średni czas [s]` = liczba(`Średni czas [s]`, 1)) %>%
+  rename(`Liczba miast` = miasta)
+tabela(tab, "Wyniki Solvera")
+s48 <- solver %>% filter(miasta == 48)
+s127 <- solver %>% filter(miasta == 127)
+```
+
+Solver dobrze radził sobie z najmniejszą instancją: najlepsze rozwiązanie dla 48 miast było gorsze od optimum zaledwie o `r proc(min(s48$luka))`. Wraz ze wzrostem liczby miast jakość wyników wyraźnie spadała. Dla 127 miast nawet najlepsze uruchomienie odbiegało od optimum o `r proc(min(s127$luka))`, a w jednym przypadku Solver zakończył pracę bez poprawy trasy początkowej. Pojedyncze uruchomienie trwało od `r liczba(min(solver$czas_s), 0)` sekund do ok. `r liczba(max(solver$czas_s) / 60, 1)` minuty.
+
+## Algorytm najbliższego sąsiada
+
+Algorytm najbliższego sąsiada (ang. *Nearest Neighbour*, NN) buduje trasę zachłannie: zaczynając od miasta startowego, w każdym kroku dołącza najbliższe nieodwiedzone miasto. Jest deterministyczny, a jego złożoność obliczeniowa wynosi $O(n^2)$, dlatego dla każdej instancji sprawdzono wszystkie możliwe miasta startowe (odpowiednio 48, 76 i 127 przebiegów).
+
+```{r nn-wykres, fig.cap="Długość trasy algorytmu najbliższego sąsiada w zależności od miasta startowego", fig.height=3.2}
+ggplot(nn, aes(miasto_startowe, luka)) +
+  geom_segment(aes(xend = miasto_startowe, yend = 0), colour = "grey80") +
+  geom_point(colour = paleta[1], size = 1.3) +
+  geom_point(data = nn %>% group_by(miasta) %>% filter(luka == min(luka)),
+             colour = paleta[2], size = 2.2) +
+  facet_wrap(~ etykieta(miasta), scales = "free_x") +
+  labs(x = "Miasto startowe", y = "Luka względem optimum [%]")
+```
+
+```{r nn-tab}
+tab <- nn %>% group_by(miasta) %>%
+  summarise(`Najlepsza luka` = min(luka), `Mediana luki` = median(luka),
+            `Najgorsza luka` = max(luka), `Średni czas [ms]` = mean(czas_s) * 1000) %>%
+  mutate(across(contains("luki") | contains("luka"), ~ proc(.x)),
+         `Średni czas [ms]` = liczba(`Średni czas [ms]`, 1)) %>%
+  rename(`Liczba miast` = miasta)
+tabela(tab, "Wyniki algorytmu najbliższego sąsiada dla wszystkich miast startowych")
+```
+
+Wybór miasta startowego miał duży wpływ na jakość wyniku: różnica między najlepszym i najgorszym startem sięgała kilkunastu, a dla 76 miast nawet kilkudziesięciu punktów procentowych. Najlepsze trasy NN były od 13% do 21% dłuższe od optymalnych. Za to algorytm działał w ułamku sekundy, dlatego dobrze nadaje się do generowania rozwiązań początkowych dla innych metod.
+
+## Iteracyjna wspinaczka z multistartem
+
+Algorytm wspinaczki w każdej iteracji losuje jeden ruch w sąsiedztwie bieżącego rozwiązania i akceptuje go tylko wtedy, gdy skraca trasę. Rozważono trzy typy ruchu:
+
+* *swap*: zamiana miejscami dwóch miast;
+* *insert*: przeniesienie miasta na inną pozycję;
+* *invert*: odwrócenie fragmentu trasy, czyli odpowiednik ruchu 2-opt.
+
+Aby ograniczyć problem utykania w optimach lokalnych, algorytm uruchamiano wielokrotnie z losowych tras początkowych (multistart). Zwracano najlepszą znalezioną trasę.
+
+```{r hc-siatka}
+siatka(hc, list(`Typ ruchu` = "typ_ruchu", `Liczba startów` = "liczba_startow", `Liczba iteracji` = "liczba_iteracji"),
+       "Siatka parametrów iteracyjnej wspinaczki", powtorzenia = c("3", "3", "3"))
+```
+
+```{r hc-iter, fig.cap="Mediana luki iteracyjnej wspinaczki w zależności od liczby iteracji i typu ruchu", fig.height=3.3}
+hc %>% group_by(miasta, typ_ruchu, liczba_iteracji) %>%
+  summarise(luka = median(luka), .groups = "drop") %>%
+  ggplot(aes(liczba_iteracji, luka, colour = typ_ruchu)) +
+  geom_line(linewidth = 0.8) + geom_point(size = 1.6) +
+  scale_x_log10(breaks = 10^(1:4), labels = label_log()) +
+  scale_y_log10() +
+  scale_colour_manual(values = paleta) +
+  facet_wrap(~ etykieta(miasta), scales = "free_x") +
+  labs(x = "Liczba iteracji (skala log.)", y = "Mediana luki [%] (skala log.)", colour = "Typ ruchu")
+```
+
+```{r hc-starty, fig.cap="Wpływ liczby startów przy maksymalnej liczbie iteracji", fig.height=3.1}
+hc_max <- hc %>% group_by(miasta) %>% filter(liczba_iteracji == max(liczba_iteracji)) %>% ungroup()
+hc_max %>% group_by(miasta, typ_ruchu, liczba_startow) %>%
+  summarise(luka = median(luka), .groups = "drop") %>%
+  ggplot(aes(factor(liczba_startow), luka, fill = typ_ruchu)) +
+  geom_col(position = position_dodge(0.8), width = 0.75) +
+  scale_fill_manual(values = paleta) +
+  facet_wrap(~ etykieta(miasta), scales = "free") +
+  labs(x = "Liczba startów", y = "Mediana luki [%]", fill = "Typ ruchu")
+inv <- hc_max %>% filter(typ_ruchu == "invert") %>% group_by(miasta) %>% summarise(min = min(luka), med = median(luka))
+swp <- hc_max %>% filter(typ_ruchu == "swap") %>% group_by(miasta) %>% summarise(med = median(luka))
+hc_czas <- hc %>% group_by(miasta) %>% summarise(t = max(czas_s))
+```
+
+Decydujące znaczenie miała liczba iteracji: przy 10 iteracjach algorytm praktycznie nie oddalał się od losowej trasy, a luka spadała systematycznie dopiero przy kilku tysiącach iteracji. Najlepszym typem ruchu okazał się *invert*. Przy maksymalnej liczbie iteracji mediana luki dla tego ruchu wyniosła `r proc(inv$med[1])`, `r proc(inv$med[2])` i `r proc(inv$med[3])` odpowiednio dla 48, 76 i 127 miast. Dla porównania ruch *swap* dawał mediany `r proc(swp$med[1])`, `r proc(swp$med[2])` i `r proc(swp$med[3])`. Najlepsze trasy uzyskane ruchem *invert* były bardzo bliskie optymalnym (luka `r proc(inv$min[1])` dla 48 i `r proc(inv$min[2])` dla 76 miast).
+
+Zwiększanie liczby startów poprawiało wyniki znacznie słabiej niż zwiększanie liczby iteracji, natomiast proporcjonalnie wydłużało czas obliczeń: najdłuższe konfiguracje działały ok. `r liczba(max(hc_czas$t) / 3600, 1)` godziny. Przy ograniczonym budżecie obliczeniowym korzystniej było więc wykonać mniej startów, ale z większą liczbą iteracji.
+
+## Symulowane wyżarzanie
+
+Symulowane wyżarzanie (ang. *Simulated Annealing*, SA) dopuszcza z prawdopodobieństwem $e^{-\Delta/T}$ ruchy wydłużające trasę o $\Delta$. Temperatura $T$ maleje geometrycznie: po każdej iteracji jest mnożona przez współczynnik chłodzenia. W jednej iteracji sprawdzano zadaną liczbę losowych sąsiadów bieżącego rozwiązania. Dla największej instancji siatkę rozszerzono o wyższe temperatury i wolniejsze chłodzenie (tabela \ref{tab:sa-siatka}).
+
+```{r sa-siatka}
+siatka(sa, list(`Typ ruchu` = "typ_ruchu", `Temperatura początkowa` = "temperatura",
+                `Współczynnik chłodzenia` = "tempo_chlodzenia", `Liczba sąsiadów w iteracji` = "liczba_sasiadow",
+                `Długość trasy początkowej` = "start"),
+       "Siatka parametrów symulowanego wyżarzania", powtorzenia = c("1–3", "2", "1–2"))
+```
+
+```{r sa-chl, fig.cap="Mediana luki symulowanego wyżarzania w zależności od współczynnika chłodzenia i liczby sąsiadów", fig.height=3.6}
+sa_plot <- sa %>% filter(tempo_chlodzenia <= 0.999)
+p1 <- sa_plot %>% group_by(miasta, typ_ruchu, tempo_chlodzenia) %>%
+  summarise(luka = median(luka), .groups = "drop") %>%
+  ggplot(aes(factor(tempo_chlodzenia), luka, colour = typ_ruchu, group = typ_ruchu)) +
+  geom_line(linewidth = 0.8) + geom_point(size = 1.5) +
+  scale_colour_manual(values = paleta) +
+  facet_wrap(~ etykieta(miasta), scales = "free_y") +
+  labs(x = "Współczynnik chłodzenia", y = "Mediana luki [%]", colour = "Typ ruchu")
+p2 <- sa_plot %>% group_by(miasta, typ_ruchu, liczba_sasiadow) %>%
+  summarise(luka = median(luka), .groups = "drop") %>%
+  ggplot(aes(factor(liczba_sasiadow), luka, colour = typ_ruchu, group = typ_ruchu)) +
+  geom_line(linewidth = 0.8) + geom_point(size = 1.5) +
+  scale_colour_manual(values = paleta) +
+  facet_wrap(~ etykieta(miasta), scales = "free_y") +
+  labs(x = "Liczba sąsiadów w iteracji", y = "Mediana luki [%]", colour = "Typ ruchu")
+p1 / p2 + plot_layout(guides = "collect") & theme(legend.position = "bottom")
+```
+
+```{r sa-tab}
+tab <- sa %>% group_by(miasta) %>% arrange(luka, czas_s) %>% slice(1) %>% ungroup() %>%
+  transmute(`Liczba miast` = miasta, `Typ ruchu` = typ_ruchu,
+            `Temp. pocz.` = liczba(temperatura, 0), `Wsp. chł.` = as.character(tempo_chlodzenia),
+            `Sąsiedzi` = liczba_sasiadow, `Długość` = liczba(odleglosc, 2), `Luka` = proc(luka),
+            `Czas [s]` = liczba(czas_s, 0))
+tabela(tab, "Najlepsze przebiegi symulowanego wyżarzania")
+sa_opt <- sa %>% group_by(miasta) %>% summarise(n_opt = sum(luka < 0.005), n = n())
+sa127 <- sa %>% filter(miasta == 127)
+sa76 <- sa %>% filter(miasta == 76) %>% mutate(dobry_start = odleglosc_poczatkowa < 150000)
+sa76_s <- sa76 %>% group_by(dobry_start) %>% summarise(med = median(luka), stoi = mean(abs(odleglosc - odleglosc_poczatkowa) < 1e-6))
+sa_brak <- sum(is.na(sa$trasa) | sa$trasa == "")
+```
+
+Symulowane wyżarzanie okazało się jedną z najskuteczniejszych metod: dla 48 i 76 miast znalazło trasy optymalne (odpowiednio `r sa_opt$n_opt[1]` i `r sa_opt$n_opt[2]` przebiegów z luką poniżej 0,005%). Kluczowe były wolne chłodzenie i duża liczba sprawdzanych sąsiadów. Przy współczynniku chłodzenia 0,9 temperatura spadała tak szybko, że algorytm zachowywał się jak zwykła wspinaczka. Podobnie jak w przypadku wspinaczki, najlepszym typem ruchu był *invert*, a najgorszym *swap*. Dla 127 miast rozszerzona siatka pozwoliła zejść do luki `r proc(min(sa127$luka))`, czyli praktycznie do optimum. Odbyło się to jednak kosztem bardzo długich obliczeń: najdłuższy przebieg trwał `r liczba(max(sa127$czas_s) / 3600, 1)` godziny.
+
+Istotna okazała się też trasa początkowa. Dla 76 miast, przy starcie z dobrej trasy (luka `r proc(min(luka(sa76$odleglosc_poczatkowa, 76)))`), algorytm w `r proc(100 * sa76_s$stoi[sa76_s$dobry_start], 0)` przebiegów w ogóle jej nie poprawił: przy niskiej temperaturze każde odejście od dobrej trasy było odrzucane. Ze startu ze słabszej trasy mediana luki była wyższa (`r proc(sa76_s$med[!sa76_s$dobry_start])`), ale to właśnie wtedy algorytm swobodniej przeszukiwał przestrzeń rozwiązań. Dla `r sa_brak` przebiegów (48 miast, ruch *swap*) zapisano jedynie długość najlepszej trasy, bez samej trasy. Wyniki te uwzględniono w analizie bez weryfikacji.
+
+## Tabu Search
+
+Tabu Search w każdej iteracji przegląda całe sąsiedztwo bieżącego rozwiązania i przechodzi do najlepszego dopuszczalnego sąsiada, nawet jeśli jest on gorszy od bieżącej trasy. Ostatnio wykonane ruchy są przez określoną liczbę iteracji zakazane (lista tabu), chyba że prowadzą do rozwiązania lepszego od dotychczas najlepszego (kryterium aspiracji). Algorytm kończy pracę po zadanej liczbie iteracji albo po zadanej liczbie iteracji bez poprawy. Przy ustalonej trasie początkowej jest deterministyczny, dlatego każdą kombinację parametrów uruchamiano jednokrotnie.
+
+```{r tabu-siatka}
+siatka(tabu, list(`Długość trasy początkowej` = "start", `Typ ruchu` = "typ_ruchu", `Kryterium stopu` = "kryterium",
+                  `Wartość kryterium` = "wartosc_kryterium", `Długość listy tabu` = "dlugosc_tabu"),
+       "Siatka parametrów Tabu Search", powtorzenia = c("1", "1", "1"))
+```
+
+```{r tabu-wykres, fig.cap="Rozkład luki Tabu Search w zależności od typu ruchu i długości listy tabu", fig.height=3.2}
+ggplot(tabu, aes(factor(dlugosc_tabu), luka, fill = typ_ruchu)) +
+  geom_boxplot(outlier.size = 0.6, linewidth = 0.3, position = position_dodge(0.85), width = 0.75) +
+  scale_fill_manual(values = paleta) +
+  facet_wrap(~ etykieta(miasta), scales = "free_y") +
+  labs(x = "Długość listy tabu", y = "Luka względem optimum [%]", fill = "Typ ruchu")
+```
+
+```{r tabu-tab}
+tab <- tabu %>% group_by(miasta, typ_ruchu) %>%
+  summarise(`Najlepsza luka` = min(luka), `Mediana luki` = median(luka),
+            `Mediana czasu [s]` = median(czas_s), .groups = "drop") %>%
+  mutate(across(c(`Najlepsza luka`, `Mediana luki`), ~ proc(.x)),
+         `Mediana czasu [s]` = liczba(`Mediana czasu [s]`, 1)) %>%
+  rename(`Liczba miast` = miasta, `Typ ruchu` = typ_ruchu)
+tabela(tab, "Wyniki Tabu Search według typu ruchu")
+tb <- tabu %>% group_by(miasta) %>% summarise(min = min(luka))
+tb_inv <- tabu %>% filter(typ_ruchu == "invert") %>% group_by(miasta) %>% summarise(med = median(luka))
+```
+
+Tabu Search potwierdził przewagę ruchu *invert*: mediany luki dla tego ruchu wyniosły `r proc(tb_inv$med[1])`, `r proc(tb_inv$med[2])` i `r proc(tb_inv$med[3])`, podczas gdy *swap* dawał wyniki kilkukrotnie gorsze. Dla 48 miast algorytm znalazł trasę optymalną, a dla 76 i 127 miast zbliżył się do optimum na `r proc(tb$min[2])` i `r proc(tb$min[3])`. Długość listy tabu miała umiarkowane znaczenie. Zbyt krótka lista (10) dla 76 miast prowadziła do cyklicznego powracania do tych samych rozwiązań, a wartości 100 i więcej dawały zbliżone wyniki. Kryterium stopu oparte na liczbie iteracji bez poprawy było dla większych instancji korzystniejsze niż sztywny limit iteracji, ponieważ pozwalało algorytmowi pracować dłużej, dopóki znajdował poprawę. Ceną był czas: pełne przeglądanie sąsiedztwa ma złożoność $O(n^2)$ na iterację, dlatego dla 127 miast pojedyncze przebiegi trwały ponad godzinę.
+
+## Algorytm genetyczny
+
+### Wersja podstawowa
+
+Algorytm genetyczny (GA) przetwarza populację tras. W każdej generacji wybiera rodziców za pomocą selekcji turniejowej (turniej trzyosobnikowy) lub ruletkowej. Następnie krzyżuje ich operatorem PMX lub OX i z zadanym prawdopodobieństwem mutuje potomków przez zamianę dwóch miast. Potomkowie w całości zastępują pokolenie rodziców. W części przebiegów populację początkową losowano, a w części tworzono z tras algorytmu najbliższego sąsiada.
+
+```{r ga1-siatka}
+siatka(ga1, list(`Liczba generacji` = "liczba_generacji", `Wielkość populacji` = "populacja",
+                 `Prawdopodobieństwo mutacji` = "mutacja", `Selekcja` = "selekcja", `Krzyżowanie` = "krzyzowanie"),
+       "Siatka parametrów algorytmu genetycznego (wersja podstawowa)", powtorzenia = c("1–5", "1–5", "1–5"))
+```
+
+Funkcja oceny w tej implementacji uwzględniała krawędź zamykającą trasę dwukrotnie. Nie wpływało to istotnie na przebieg selekcji, ale zawyżało raportowane długości. Dlatego długości tras wyznaczono ponownie na podstawie zapisanych tras.
+
+```{r ga1-wykres, fig.cap="Luka algorytmu genetycznego (wersja podstawowa) na tle najlepszej trasy NN", fig.height=3.3}
+nn_luka <- nn_best %>% mutate(luka = luka(nn, miasta), et = etykieta(miasta))
+ga1 %>% filter(luka < 60) %>%
+  ggplot(aes(factor(liczba_generacji), luka, fill = selekcja)) +
+  geom_boxplot(outlier.size = 0.6, linewidth = 0.3, width = 0.7, position = position_dodge(0.8)) +
+  geom_hline(data = nn_luka, aes(yintercept = luka), linetype = "dashed", colour = paleta[2]) +
+  scale_fill_manual(values = paleta[c(1, 3)]) +
+  facet_wrap(~ etykieta(miasta), scales = "free_y") +
+  labs(x = "Liczba generacji", y = "Luka względem optimum [%]", fill = "Selekcja",
+       caption = "Linia przerywana: najlepsza trasa algorytmu najbliższego sąsiada; pominięto pojedynczy przebieg z luką powyżej 60%.")
+ga_pop <- ga1 %>% left_join(nn_best, by = "miasta") %>%
+  group_by(miasta) %>% summarise(lepsze1 = mean(odleglosc < 0.99 * nn), min = min(luka), med = median(luka))
+```
+
+Wyniki skupiały się wokół najlepszej trasy NN (linia przerywana), co wskazuje, że w zdecydowanej większości przebiegów populacja początkowa zawierała trasy NN, a algorytm rzadko istotnie je poprawiał. Trasę co najmniej o 1% krótszą od najlepszej trasy NN uzyskano jedynie w `r proc(100 * ga_pop$lepsze1[1], 1)`, `r proc(100 * ga_pop$lepsze1[2], 1)` i `r proc(100 * ga_pop$lepsze1[3], 1)` przebiegów odpowiednio dla 48, 76 i 127 miast. Najlepsze trasy GA miały luki `r proc(ga_pop$min[1])`, `r proc(ga_pop$min[2])` i `r proc(ga_pop$min[3])`.
+
+Przyczyną była konstrukcja algorytmu. Brak elitaryzmu sprawiał, że najlepsze osobniki mogły zostać utracone w kolejnej generacji, a krzyżowanie najczęściej niszczyło dobre fragmenty tras. Ponadto operator oznaczony jako PMX nie stosował odwzorowania charakterystycznego dla PMX (*partially mapped crossover*): po przepisaniu fragmentu jednego rodzica uzupełniał trasę miastami drugiego rodzica w kolejności ich występowania. Z tych powodów wpływ pozostałych parametrów był słabo widoczny. Większa liczba generacji i selekcja turniejowa nieznacznie zwiększały szansę na poprawę, a ruletka zwykle dawała gorsze wyniki, ponieważ przy podobnych długościach tras jej presja selekcyjna była bardzo słaba.
+
+### Modyfikacje operatora krzyżowania
+
+Wyniki wersji podstawowej wskazały, że słabym punktem algorytmu jest krzyżowanie, które zbyt często niszczy dobre fragmenty tras. Dlatego zbadano trzy modyfikacje tego etapu:
+
+1. **Odwracanie rodziców (M1):** po selekcji każdy z dwóch rodziców z prawdopodobieństwem 50% jest odwracany, a dopiero potem następuje krzyżowanie.
+2. **Synchronizacja miast (M2):** po wylosowaniu granic $a$ i $b$ przedziału przepisywanego bez zmian do potomka pierwszy rodzic jest cyklicznie przesuwany (pierwsze miasto trafia na koniec), aż w obu rodzicach na pozycji $b+1$ znajdzie się to samo miasto.
+3. **Powtarzanie krzyżowania (M3):** jeśli żaden z pary potomków nie jest lepszy od lepszego z rodziców, krzyżowanie jest powtarzane aż do uzyskania lepszego potomka lub osiągnięcia limitu prób. Zwracanych jest dwóch najlepszych potomków spośród wszystkich utworzonych.
+
+We wszystkich wariantach z modyfikacjami zastosowano poprawną implementację krzyżowania PMX z odwzorowaniem oraz losową populację początkową. Przeprowadzono dwa badania uzupełniające się nawzajem:
+
+* **analizę wariantów**, w której przy ustalonych parametrach porównano wersję bez modyfikacji, każdą modyfikację osobno oraz wszystkie trzy jednocześnie;
+* **przegląd parametrów** algorytmu ze wszystkimi trzema modyfikacjami, na pełnej siatce parametrów, dla 48 i 76 miast.
+
+### Analiza wariantów modyfikacji
+
+W analizie wariantów każdą modyfikację można było włączyć niezależnie, a synchronizację miast zaimplementowano dla obu operatorów krzyżowania. Pozostałe parametry ustalono na stałym poziomie (tabela \ref{tab:gak-siatka}), a każdy wariant uruchomiono `r max(gak$powtorzenie)` razy przy ustalonych ziarnach generatora liczb losowych.
+
+```{r gak-siatka}
+warianty <- c(bazowy = "Bez modyfikacji", mod1_odwracanie = "M1: odwracanie", mod2_synchronizacja = "M2: synchronizacja",
+              mod3_powtarzanie = "M3: powtarzanie", wszystkie = "M1 + M2 + M3")
+gak <- gak %>% mutate(wariant = factor(warianty[wariant], levels = warianty),
+                      krzyzowanie = toupper(krzyzowanie))
+siatka(gak, list(`Krzyżowanie` = "krzyzowanie"),
+       "Plan analizy wariantów modyfikacji", powtorzenia = rep(as.character(max(gak$powtorzenie)), 3),
+       stale = bind_rows(stala("Wariant", "bez modyfikacji, M1, M2, M3, M1 + M2 + M3"), stala("Wielkość populacji", "100"), stala("Prawdopodobieństwo mutacji", "0,1"),
+                         stala("Liczba generacji", "1 000"), stala("Selekcja", "turniejowa"),
+                         stala("Limit prób krzyżowania (M3)", "5")))
+```
+
+```{r gak-wykres, fig.cap="Analiza wariantów: rozkład luki dla poszczególnych modyfikacji", fig.height=4.3}
+ggplot(gak, aes(wariant, luka, fill = krzyzowanie)) +
+  geom_boxplot(outlier.size = 0.6, linewidth = 0.3, width = 0.7, position = position_dodge(0.8)) +
+  scale_fill_manual(values = paleta[c(1, 3)]) +
+  facet_wrap(~ etykieta(miasta), scales = "free_y", ncol = 3) +
+  labs(x = NULL, y = "Luka względem optimum [%]", fill = "Krzyżowanie") +
+  theme(axis.text.x = element_text(angle = 35, hjust = 1))
+```
+
+```{r gak-tab}
+gak_s <- gak %>% group_by(miasta, krzyzowanie, wariant) %>%
+  summarise(med = median(luka), min = min(luka), czas = median(czas_s), .groups = "drop")
+baz <- gak_s %>% filter(wariant == "Bez modyfikacji") %>% select(miasta, krzyzowanie, med_b = med, czas_b = czas)
+tab <- gak_s %>% left_join(baz, by = c("miasta", "krzyzowanie")) %>%
+  mutate(wzgl = czas / czas_b) %>%
+  group_by(krzyzowanie, wariant) %>% mutate(wzgl = mean(wzgl)) %>% ungroup() %>%
+  select(krzyzowanie, wariant, miasta, med, wzgl) %>%
+  mutate(med = proc(med, 1)) %>%
+  pivot_wider(names_from = miasta, values_from = med) %>%
+  arrange(krzyzowanie, wariant) %>%
+  transmute(`Krzyżowanie` = krzyzowanie, Wariant = as.character(wariant), `48 miast` = `48`, `76 miast` = `76`,
+            `127 miast` = `127`, `Czas wzgl. wersji bez modyfikacji` = paste0(liczba(wzgl, 1), "×"))
+tabela(tab, "Analiza wariantów: mediana luki względem optimum oraz średni względny czas działania",
+       align = c("l", "l", "r", "r", "r", "r")) %>%
+  collapse_rows(columns = 1, latex_hline = "major", valign = "middle")
+eff <- gak_s %>% left_join(baz, by = c("miasta", "krzyzowanie")) %>% mutate(zm = med - med_b)
+ef <- function(w, k) eff %>% filter(wariant == w, krzyzowanie == k) %>% arrange(miasta) %>% pull(zm)
+md <- function(w, k) gak_s %>% filter(wariant == w, krzyzowanie == k) %>% arrange(miasta) %>% pull(med)
+cz3 <- gak_s %>% left_join(baz, by = c("miasta", "krzyzowanie")) %>%
+  filter(wariant == "M3: powtarzanie") %>% mutate(w = czas / czas_b)
+```
+
+Zmiany median luki względem wersji bez modyfikacji podano poniżej w punktach procentowych (p.p.) dla kolejnych instancji (48, 76 i 127 miast):
+
+* **Odwracanie rodziców (M1)** samo w sobie nie poprawiało wyników, a wręcz je pogarszało (PMX `r lista(ef("M1: odwracanie", "PMX"))` p.p., OX `r lista(ef("M1: odwracanie", "OX"))` p.p.). Dla symetrycznego TSP odwrócona trasa ma tę samą długość, a zmienia się jedynie położenie miast względem losowanego przedziału. Bez dodatkowej selekcji potomków dokładało to jedynie losowości do krzyżowania.
+* **Synchronizacja miast (M2)** wyraźnie pomagała przy krzyżowaniu PMX (`r lista(ef("M2: synchronizacja", "PMX"))` p.p.). Po przesunięciu rodzica przedział przepisywany do potomka sąsiaduje z tym samym miastem w obu rodzicach, a PMX, który przenosi miasta na te same pozycje, rzadziej rozrywa wtedy wspólne fragmenty tras. Przy OX, który zachowuje względną kolejność miast zamiast ich pozycji, synchronizacja pogarszała wyniki (`r lista(ef("M2: synchronizacja", "OX"))` p.p.).
+* **Powtarzanie krzyżowania (M3)** było najskuteczniejszą pojedynczą modyfikacją. Przy OX obniżyło medianę luki z `r lista_p(md("Bez modyfikacji", "OX"))` do `r lista_p(md("M3: powtarzanie", "OX"))`, a przy PMX poprawa była mniejsza (`r lista(ef("M3: powtarzanie", "PMX"))` p.p.). Modyfikacja wprowadza silną presję selekcyjną na poziomie potomków, ale jest najkosztowniejsza, ponieważ czas działania rósł `r liczba(min(cz3$w), 1)`–`r liczba(max(cz3$w), 1)`-krotnie.
+* **Wszystkie modyfikacje jednocześnie** dawały przy PMX zdecydowanie najlepsze wyniki: mediana luki spadła z `r lista_p(md("Bez modyfikacji", "PMX"))` do `r lista_p(md("M1 + M2 + M3", "PMX"))`. Był to wynik znacznie lepszy niż przy którejkolwiek modyfikacji z osobna. Synchronizacja i powtarzanie krzyżowania wzajemnie się więc uzupełniały: pierwsza zwiększała szansę na powstanie dobrego potomka, a druga pozwalała go wybrać. Przy OX połączenie wszystkich modyfikacji (`r lista_p(md("M1 + M2 + M3", "OX"))`) było gorsze od samego powtarzania krzyżowania, ponieważ M1 i M2 szkodziły temu operatorowi.
+
+Najlepszymi wariantami okazały się zatem krzyżowanie OX z samym powtarzaniem krzyżowania (najniższa mediana dla 48 i 76 miast) oraz krzyżowanie PMX ze wszystkimi modyfikacjami (najniższa mediana dla 127 miast). Porównanie przeprowadzono przy stałej liczbie generacji, a nie przy stałym czasie obliczeń. Przy równym budżecie czasowym wersja bez modyfikacji mogłaby wykonać kilkukrotnie więcej generacji, chociaż przy losowej populacji początkowej i braku elitaryzmu poprawiłoby to jej wyniki w ograniczonym stopniu.
+
+### Przegląd parametrów algorytmu z modyfikacjami
+
+Przegląd parametrów przeprowadzono dla algorytmu ze wszystkimi trzema modyfikacjami. W tej implementacji synchronizację miast stosowano wyłącznie w krzyżowaniu PMX, a limit prób krzyżowania wynosił 10.
+
+```{r ga2-siatka}
+siatka(ga2, list(`Liczba generacji` = "liczba_generacji", `Wielkość populacji` = "populacja",
+                 `Prawdopodobieństwo mutacji` = "mutacja", `Selekcja` = "selekcja", `Krzyżowanie` = "krzyzowanie"),
+       "Siatka parametrów algorytmu genetycznego z modyfikacjami", powtorzenia = c("1", "1", "–"),
+       stale = stala("Limit prób krzyżowania (M3)", "10") %>% mutate(`127 miast` = "–"))
+```
+
+Funkcja oceny w tej implementacji również uwzględniała krawędź zamykającą trasę dwukrotnie, a zapisywano jedynie długość najlepszej trasy. Raportowane długości są więc zawyżone o długość jednej krawędzi (średnio ok. $L/n$, tj. ok. 2% dla 48 i 1,3% dla 76 miast) i stanowią górne ograniczenie długości rzeczywistej.
+
+```{r ga2-wykres, fig.cap="Algorytm genetyczny z modyfikacjami: mediana zapisanej luki w zależności od parametrów", fig.height=4.6}
+ga2_l <- ga2 %>%
+  mutate(across(c(populacja, mutacja, liczba_generacji), as.character)) %>%
+  pivot_longer(c(populacja, mutacja, liczba_generacji, selekcja, krzyzowanie),
+               names_to = "parametr", values_to = "wartosc") %>%
+  mutate(parametr = recode(parametr, populacja = "Wielkość populacji", mutacja = "Pr. mutacji",
+                           liczba_generacji = "Liczba generacji", selekcja = "Selekcja",
+                           krzyzowanie = "Krzyżowanie"),
+         parametr = factor(parametr, levels = c("Liczba generacji", "Wielkość populacji", "Pr. mutacji", "Selekcja", "Krzyżowanie")),
+         wartosc = fct_inorder(wartosc))
+ga2_l %>% group_by(miasta, parametr, wartosc) %>% summarise(luka = median(luka_zapisana), .groups = "drop") %>%
+  ggplot(aes(wartosc, luka, fill = etykieta(miasta))) +
+  geom_col(position = position_dodge(0.8), width = 0.75) +
+  scale_fill_manual(values = paleta[1:2]) +
+  scale_y_sqrt() +
+  facet_wrap(~ parametr, scales = "free_x", nrow = 2) +
+  labs(x = NULL, y = "Mediana zapisanej luki [%] (skala pierw.)", fill = NULL)
+ga2_s <- ga2 %>% group_by(miasta) %>% summarise(min = min(luka_zapisana))
+ga2_t <- ga2 %>% filter(selekcja == "turniejowa") %>% group_by(miasta) %>% summarise(med = median(luka_zapisana))
+ga2_m <- ga2 %>% filter(selekcja == "turniejowa", mutacja <= 0.2, populacja >= 500) %>%
+  group_by(miasta) %>% summarise(med = median(luka_zapisana))
+```
+
+Algorytm z modyfikacjami, mimo startu z losowej populacji, okazał się nieporównanie skuteczniejszy od wersji podstawowej. Najlepsze zapisane luki wyniosły `r proc(ga2_s$min[1])` i `r proc(ga2_s$min[2])` (rzeczywiste są jeszcze mniejsze), a przy selekcji turniejowej mediana luki wynosiła `r proc(ga2_t$med[1])` dla 48 i `r proc(ga2_t$med[2])` dla 76 miast. Dla porównania najlepsze trasy wersji podstawowej miały luki `r proc(ga_pop$min[1])` i `r proc(ga_pop$min[2])`.
+
+Wpływ parametrów był wyraźny i zgodny z intuicją. Wyniki poprawiały się wraz z wielkością populacji i liczbą generacji. Wysokie prawdopodobieństwo mutacji (0,5) psuło je, ponieważ niszczyło trasy dopracowane przez krzyżowanie. Selekcja ruletkowa wypadała zdecydowanie gorzej od turniejowej, a krzyżowanie PMX (z synchronizacją) lepiej od OX. Przy selekcji turniejowej, populacji co najmniej 500 i mutacji co najwyżej 0,2 mediana zapisanej luki spadała do `r proc(ga2_m$med[1])` i `r proc(ga2_m$med[2])`. Ceną był czas obliczeń: pojedyncza generacja trwała kilkukrotnie dłużej niż w wersji podstawowej, głównie z powodu powtarzanego krzyżowania.
+
+## Algorytm mrówkowy
+
+Algorytm mrówkowy (ang. *Ant Colony Optimization*, ACO) naśladuje zachowanie kolonii mrówek, które pozostawiają na pokonanych ścieżkach feromon. W każdej iteracji każda mrówka buduje trasę, zaczynając od losowego miasta. Kolejne miasto $j$ wybiera spośród nieodwiedzonych z prawdopodobieństwem proporcjonalnym do $\tau_{ij}\,\eta_{ij}$, gdzie $\tau_{ij}$ to ilość feromonu na krawędzi, a $\eta_{ij} = 1/d_{ij}$ to odwrotność odległości. Po przejściu wszystkich mrówek feromon paruje, czyli jest mnożony przez $(1-\rho)$, a każda mrówka dodaje na krawędziach swojej trasy, łącznie z krawędzią zamykającą, ilość $Q/L$ proporcjonalną do jakości trasy. Feromon początkowy wynosił 1, a stała $Q$ również 1.
+
+```{r aco-siatka}
+siatka(aco, list(`Liczba mrówek` = "liczba_mrowek", `Liczba iteracji` = "liczba_iteracji",
+                 `Współczynnik parowania` = "rho"),
+       "Siatka parametrów algorytmu mrówkowego", powtorzenia = c("3", "3", "3"),
+       stale = bind_rows(stala("Stała Q", "1"), stala("Feromon początkowy", "1")))
+```
+
+```{r aco-wykres, fig.cap="Mediana luki algorytmu mrówkowego w zależności od liczby iteracji, liczby mrówek i współczynnika parowania", fig.height=4.2}
+p1 <- aco %>% group_by(miasta, liczba_iteracji, rho) %>% summarise(luka = median(luka), .groups = "drop") %>%
+  ggplot(aes(factor(liczba_iteracji), luka, colour = factor(rho), group = factor(rho))) +
+  geom_line(linewidth = 0.8) + geom_point(size = 1.5) +
+  scale_colour_manual(values = paleta, labels = function(x) sub(".", ",", x, fixed = TRUE)) +
+  facet_wrap(~ etykieta(miasta), scales = "free") +
+  labs(x = "Liczba iteracji", y = "Mediana luki [%]", colour = expression(rho))
+p2 <- aco %>% group_by(miasta, liczba_mrowek, rho) %>% summarise(luka = median(luka), .groups = "drop") %>%
+  ggplot(aes(factor(liczba_mrowek), luka, colour = factor(rho), group = factor(rho))) +
+  geom_line(linewidth = 0.8) + geom_point(size = 1.5) +
+  scale_colour_manual(values = paleta, labels = function(x) sub(".", ",", x, fixed = TRUE)) +
+  facet_wrap(~ etykieta(miasta), scales = "free") +
+  labs(x = "Liczba mrówek", y = "Mediana luki [%]", colour = expression(rho))
+p1 / p2 + plot_layout(guides = "collect") & theme(legend.position = "bottom")
+```
+
+```{r aco-tab}
+aco_k <- aco %>% group_by(miasta, liczba_mrowek, liczba_iteracji, rho) %>%
+  summarise(med = median(luka), min = min(luka), czas = median(czas_s), .groups = "drop")
+tab <- aco_k %>% group_by(miasta) %>% arrange(med) %>% slice(1:3) %>% ungroup() %>%
+  transmute(`Liczba miast` = miasta, `Mrówki` = liczba_mrowek, `Iteracje` = liczba_iteracji,
+            `$\\rho$` = sub(".", ",", as.character(rho), fixed = TRUE),
+            `Mediana luki` = sub("%", "\\%", proc(med), fixed = TRUE),
+            `Najlepsza luka` = sub("%", "\\%", proc(min), fixed = TRUE),
+            `Mediana czasu [s]` = liczba(czas, 1))
+tabela(tab, "Trzy najlepsze kombinacje parametrów algorytmu mrówkowego dla każdej instancji (według mediany z 3 powtórzeń)",
+       escape = FALSE)
+aco_best <- aco %>% group_by(miasta) %>% summarise(min = min(luka), czas = max(czas_s))
+aco_rho <- aco %>% group_by(miasta, rho) %>% summarise(med = median(luka), .groups = "drop")
+aco_it <- aco %>% group_by(miasta) %>% filter(liczba_iteracji %in% range(liczba_iteracji)) %>%
+  group_by(miasta, liczba_iteracji) %>% summarise(med = median(luka), .groups = "drop")
+aco_ant <- aco %>% group_by(miasta) %>% filter(liczba_mrowek %in% range(liczba_mrowek)) %>%
+  group_by(miasta, liczba_mrowek) %>% summarise(med = median(luka), .groups = "drop")
+rho_w <- function(m, r) aco_rho %>% filter(miasta == m, rho == r) %>% pull(med)
+```
+
+```{r aco-pomocnicze}
+mi <- function(m, r, it) aco %>% filter(miasta == m, rho == r, liczba_iteracji == it) %>% pull(luka) %>% median()
+aco_top <- aco_k %>% group_by(miasta) %>% arrange(med) %>% slice(1) %>% ungroup()
+aco_start <- aco %>% filter(liczba_iteracji == 10, rho <= 0.5) %>% pull(luka) %>% range()
+```
+
+Najsilniejszy wpływ na wyniki miał współczynnik parowania $\rho$, co wynika bezpośrednio z konstrukcji algorytmu. Feromon początkowy (równy 1) jest o kilka rzędów wielkości większy od przyrostu $Q/L$, który wnosi pojedyncza mrówka (rzędu $10^{-4}$–$10^{-5}$). Dopóki pierwotny feromon nie wyparuje, ślady pozostawiane przez mrówki praktycznie nie wpływają na wybór kolejnych miast, a algorytm losuje trasy z prawdopodobieństwem zależnym jedynie od odległości. Stąd luki rzędu `r liczba(aco_start[1], 0)`–`r liczba(aco_start[2], 0)`% po 10 iteracjach przy $\rho \le 0{,}5$. Przy $\rho = 0{,}8$ pierwotny feromon zanikał po kilku iteracjach i już po 50 iteracjach mediana luki spadała do `r proc(mi(48, 0.8, 50), 1)`, `r proc(mi(76, 0.8, 50), 1)` i `r proc(mi(127, 0.8, 50), 1)` odpowiednio dla 48, 76 i 127 miast. Przy $\rho = 0{,}05$ nawet 100 iteracji było niewystarczające (mediana `r proc(mi(48, 0.05, 100), 1)` dla 48 miast). Wartości $\rho$ równe 0,5 i 0,8 dawały zbliżone wyniki, dlatego wysoki współczynnik parowania należy uznać za korzystny: nie wydłuża obliczeń, a przyspiesza uczenie się kolonii.
+
+Po zaniku pierwotnego feromonu wyniki poprawiały się wraz z liczbą iteracji i liczbą mrówek. Większa kolonia w każdej iteracji sprawdza więcej tras i wzmacnia feromon na większej liczbie dobrych krawędzi. Najlepsze kombinacje parametrów osiągały medianę luki `r proc(aco_top$med[1], 1)`, `r proc(aco_top$med[2], 1)` i `r proc(aco_top$med[3], 1)`, a najlepsze pojedyncze trasy miały luki `r proc(aco_best$min[1])`, `r proc(aco_best$min[2])` i `r proc(aco_best$min[3])`. Czas obliczeń rósł proporcjonalnie do iloczynu liczby mrówek i liczby iteracji: najdłuższy przebieg (127 miast, 500 mrówek, 500 iteracji) trwał `r liczba(max(aco$czas_s), 0)` s.
+
+Algorytm mrówkowy wypadł więc wyraźnie gorzej od metod przeszukiwania lokalnego z ruchem *invert*, choć lepiej od algorytmu najbliższego sąsiada. Wynika to z zastosowania jego najprostszej wersji. Wpływ odległości ($\eta$) i feromonu ($\tau$) jest w niej jednakowy, podczas gdy w praktycznych implementacjach odległość waży się silniej (wykładnik $\beta$ równy 2–5). Brakuje też elitarnych mrówek oraz lokalnej optymalizacji tworzonych tras (np. ruchem 2-opt), które w praktycznych implementacjach ACO w dużej mierze decydują o jakości wyników.
+
+# Porównanie algorytmów
+
+```{r porownanie}
+alg <- bind_rows(
+  solver %>% transmute(miasta, luka, algorytm = "Solver (Excel)"),
+  nn %>% transmute(miasta, luka, algorytm = "Najbliższy sąsiad"),
+  hc %>% transmute(miasta, luka, algorytm = "Wspinaczka z multistartem"),
+  sa %>% transmute(miasta, luka, algorytm = "Symulowane wyżarzanie"),
+  tabu %>% transmute(miasta, luka, algorytm = "Tabu Search"),
+  ga1 %>% transmute(miasta, luka, algorytm = "GA (wersja podstawowa)"),
+  gak %>% filter(wariant == "M1 + M2 + M3") %>% transmute(miasta, luka, algorytm = "GA z modyfikacjami (analiza wariantów)"),
+  ga2 %>% transmute(miasta, luka = luka_zapisana, algorytm = "GA z modyfikacjami (przegląd parametrów)"),
+  aco %>% transmute(miasta, luka, algorytm = "Algorytm mrówkowy")
+)
+kolejnosc <- c("Solver (Excel)", "Najbliższy sąsiad", "Wspinaczka z multistartem", "Symulowane wyżarzanie",
+               "Tabu Search", "GA (wersja podstawowa)", "GA z modyfikacjami (analiza wariantów)",
+               "GA z modyfikacjami (przegląd parametrów)", "Algorytm mrówkowy")
+najl <- alg %>% group_by(algorytm, miasta) %>% summarise(min = min(luka), .groups = "drop") %>%
+  mutate(algorytm = factor(algorytm, levels = kolejnosc))
+tab <- najl %>% mutate(min = proc(min)) %>%
+  pivot_wider(names_from = miasta, values_from = min) %>% arrange(algorytm) %>%
+  select(algorytm, any_of(c("48", "76", "127"))) %>%
+  mutate(across(everything(), ~ replace_na(as.character(.x), "–"))) %>%
+  rename(Algorytm = algorytm, `48 miast` = `48`, `76 miast` = `76`, `127 miast` = `127`)
+tabela(tab, "Najlepsza luka względem optimum uzyskana przez poszczególne algorytmy")
+```
+
+```{r porownanie-wykres, fig.cap="Najlepsza i mediana luki względem optimum dla poszczególnych algorytmów", fig.height=3.9}
+mapa <- alg %>% group_by(algorytm, miasta) %>%
+  summarise(`Najlepszy przebieg` = min(luka), `Mediana wszystkich przebiegów` = median(luka), .groups = "drop") %>%
+  pivot_longer(-c(algorytm, miasta), names_to = "miara", values_to = "luka") %>%
+  mutate(algorytm = factor(algorytm, levels = rev(kolejnosc)),
+         miara = factor(miara, levels = c("Najlepszy przebieg", "Mediana wszystkich przebiegów")),
+         kolumna = factor(paste(miasta, "miast"), levels = c("48 miast", "76 miast", "127 miast")))
+ggplot(mapa, aes(kolumna, algorytm, fill = pmax(luka, 0.01))) +
+  geom_tile(colour = "white", linewidth = 0.8) +
+  geom_text(aes(label = ifelse(luka < 10, proc(luka, 2), proc(luka, 1)), colour = luka >= 8 | luka < 0.05),
+            size = 2.5, show.legend = FALSE) +
+  scale_colour_manual(values = c(`TRUE` = "white", `FALSE` = "grey15")) +
+  scale_fill_gradientn(colours = c("#1f5f8b", "#cfe3f1", "#f3d9a4", "#c0392b", "#7f1d1d"),
+                       trans = "log10", limits = c(0.01, 250), oob = squish,
+                       breaks = c(0.01, 0.1, 1, 10, 100), labels = c("0", "0,1", "1", "10", "100")) +
+  facet_wrap(~ miara) +
+  labs(x = NULL, y = NULL, fill = "Luka [%]") +
+  theme(panel.grid = element_blank(), legend.position = "right", axis.text.y = element_text(size = 8))
+```
+
+Zestawienie pokazuje wyraźny podział na dwie grupy. Metody przeszukiwania lokalnego z ruchem *invert*, czyli symulowane wyżarzanie, Tabu Search i wspinaczka przy dużej liczbie iteracji, znajdowały trasy optymalne lub bardzo bliskie optymalnym. Symulowane wyżarzanie uzyskało optimum dla 48 i 76 miast i niemal optimum dla 127 miast. Tabu Search z ruchem *invert* dawał bardzo stabilne wyniki, ale był kosztowny obliczeniowo. Solver dawał dobre wyniki dla mniejszych instancji, natomiast dla 127 miast wyraźnie odstawał.
+
+Metody konstrukcyjne i populacyjne wypadły słabiej. Algorytm najbliższego sąsiada i wersja podstawowa algorytmu genetycznego, która w praktyce nie poprawiała tras NN, dawały trasy kilka–kilkanaście procent dłuższe od optymalnych. Algorytm mrówkowy w najprostszej postaci osiągał podobny poziom. Modyfikacje krzyżowania zbliżyły algorytm genetyczny do metod przeszukiwania lokalnego: przy dużych populacjach i liczbie generacji zapisane luki spadły poniżej 0,5%. Mediany wszystkich przebiegów pokazują ponadto, że wyniki wspinaczki, algorytmu mrówkowego i GA silnie zależały od parametrów, podczas gdy symulowane wyżarzanie i Tabu Search dawały dobre trasy w większości konfiguracji. Dla przeglądu parametrów GA z modyfikacjami podano długości zapisane (górne ograniczenie), a przeglądu tego nie wykonano dla 127 miast.
+
+Najlepsze znalezione trasy przedstawiono na rysunku \ref{fig:trasy}. Macierze odległości nie zawierały współrzędnych miast, dlatego położenie miast odtworzono za pomocą klasycznego skalowania wielowymiarowego. Dla odległości euklidesowych odtwarza ono układ punktów dokładnie, z dokładnością do obrotu i odbicia.
+
+```{r trasy, fig.cap="Najlepsze znalezione trasy (SA – symulowane wyżarzanie; położenie miast odtworzone z macierzy odległości)", fig.height=3.3}
+trasy_all <- bind_rows(
+  nn %>% transmute(miasta, odleglosc, trasa, algorytm = "Najbliższy sąsiad"),
+  hc %>% transmute(miasta, odleglosc, trasa, algorytm = "Wspinaczka"),
+  sa %>% transmute(miasta, odleglosc, trasa, algorytm = "Symulowane wyżarzanie"),
+  tabu %>% transmute(miasta, odleglosc, trasa, algorytm = "Tabu Search"),
+  aco %>% transmute(miasta, odleglosc, trasa, algorytm = "Algorytm mrówkowy")
+) %>% filter(!is.na(trasa), trasa != "") %>% group_by(miasta) %>% arrange(odleglosc) %>% slice(1) %>% ungroup()
+punkty <- lapply(c(48, 76, 127), function(m) {
+  xy <- cmdscale(macierz(m), k = 2)
+  t <- as.integer(strsplit(trasy_all$trasa[trasy_all$miasta == m], " ")[[1]])
+  tibble(miasta = m, x = xy[c(t, t[1]), 1], y = xy[c(t, t[1]), 2])
+}) %>% bind_rows() %>%
+  left_join(trasy_all %>% select(miasta, odleglosc, algorytm), by = "miasta") %>%
+  mutate(skrot = c("Najbliższy sąsiad" = "NN", "Wspinaczka" = "wspinaczka", "Symulowane wyżarzanie" = "SA",
+                   "Tabu Search" = "Tabu Search", "Algorytm mrówkowy" = "ACO")[algorytm],
+         tytul = paste0(instancje[as.character(miasta)], "\n", skrot, ", długość ", liczba(odleglosc, 0)),
+         tytul = factor(tytul, levels = unique(tytul)))
+wykresy <- lapply(levels(punkty$tytul), function(t) {
+  ggplot(filter(punkty, tytul == t), aes(x, y)) +
+    geom_path(colour = paleta[1], linewidth = 0.45) +
+    geom_point(colour = paleta[2], size = 0.8) +
+    coord_equal() +
+    labs(title = t) +
+    theme(axis.text = element_blank(), axis.title = element_blank(), panel.grid = element_blank(),
+          plot.title = element_text(size = 8, face = "bold", hjust = 0.5),
+          panel.border = element_rect(fill = NA, colour = "grey85"))
+})
+wrap_plots(wykresy, nrow = 1)
+```
+
+# Podsumowanie
+
+Przeprowadzone badanie pozwala sformułować następujące wnioski:
+
+* **Typ ruchu był najważniejszym parametrem metod przeszukiwania lokalnego.** Ruch *invert* (odwrócenie fragmentu trasy) okazał się zdecydowanie najlepszy we wspinaczce, symulowanym wyżarzaniu i Tabu Search, a ruch *swap* najgorszy. Odwrócenie fragmentu zmienia tylko dwie krawędzie trasy, dlatego dobrze nadaje się do stopniowego „rozplątywania” przecinających się odcinków.
+* **Symulowane wyżarzanie** dało najlepsze wyniki: trasy optymalne dla 48 i 76 miast i niemal optymalną dla 127 miast. Wymagało jednak wolnego chłodzenia i dużej liczby sąsiadów, a więc długich obliczeń.
+* **Tabu Search** był stabilny i skuteczny, ale kosztowny obliczeniowo ze względu na przeglądanie całego sąsiedztwa w każdej iteracji.
+* **Wspinaczka z multistartem** osiągała dobre wyniki tylko przy dużej liczbie iteracji. Zwiększanie liczby startów było mniej opłacalne niż wydłużanie pojedynczego przebiegu.
+* **Algorytm najbliższego sąsiada** jest bardzo szybki, ale daje trasy o kilkanaście–kilkadziesiąt procent dłuższe od optymalnych. Najlepiej sprawdza się jako generator rozwiązań początkowych.
+* **Algorytm genetyczny w wersji podstawowej** praktycznie nie poprawiał tras NN, którymi inicjowano populację. Wynikało to z braku elitaryzmu i z niszczącego charakteru krzyżowania.
+* **Modyfikacje operatora krzyżowania** znacząco poprawiły algorytm genetyczny, ale ich efekt zależał od operatora. Największy wkład miało powtarzanie krzyżowania, zwłaszcza przy OX. Synchronizacja miast pomagała tylko przy PMX, a samo odwracanie rodziców nie poprawiało wyników. Przy PMX wszystkie trzy modyfikacje razem obniżyły medianę luki kilkukrotnie, kosztem ok. pięciokrotnie dłuższego czasu obliczeń.
+* **Algorytm mrówkowy** był bardzo wrażliwy na współczynnik parowania. Przy niskim $\rho$ pierwotny feromon długo maskował informację zbieraną przez mrówki. W najprostszej postaci, bez silniejszego wpływu odległości i lokalnej optymalizacji tras, algorytm ustępował metodom przeszukiwania lokalnego.

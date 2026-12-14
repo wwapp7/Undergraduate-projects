@@ -1,0 +1,291 @@
+---
+title: "Rozpoznawanie cyfr pisanych odręcznie"
+subtitle: "Sieć neuronowa na zbiorze MNIST"
+author: "Katarzyna Wróbel, Mateusz Włoczek, Wiktor Wójcik"
+date: "Styczeń 2025"
+output:
+  pdf_document:
+    template: eisvogel
+    latex_engine: xelatex
+    toc: false
+    number_sections: true
+    fig_caption: true
+    pandoc_args: ["--lua-filter=wciecia.lua"]
+mainfont: "Times New Roman"
+sansfont: "Times New Roman"
+header-includes:
+  - \usepackage{polyglossia}
+  - \setdefaultlanguage{polish}
+  - \AtBeginDocument{\renewcommand{\tablename}{Tabela}}
+  - \AtBeginDocument{\renewcommand{\figurename}{Rysunek}}
+  - \usepackage{graphicx}
+  - \usepackage{float}
+  - \usepackage{placeins}
+  - \usepackage{tocloft}
+  - \usepackage{booktabs}
+  - \usepackage{colortbl}
+  - \usepackage{xcolor}
+  - \renewcommand{\cftsecfont}{}
+  - \renewcommand{\cftsecpagefont}{}
+  - \setlength{\cftsubsecindent}{1.5em}
+  - \renewcommand{\cftsecleader}{\cftdotfill{\cftdotsep}}
+  - \renewcommand{\cftsubsecleader}{\cftdotfill{\cftdotsep}}
+  - \setlength{\parskip}{0.6em}
+---
+
+```{=latex}
+\begin{titlepage}
+\centering
+\vspace*{1cm}
+\includegraphics[width=0.22\textwidth]{img/logo_agh.png}
+
+\vspace{1cm}
+{\large AKADEMIA GÓRNICZO–HUTNICZA IM. STANISŁAWA STASZICA W KRAKOWIE}
+
+\vspace{0.5cm}
+{\large WYDZIAŁ ZARZĄDZANIA}
+
+\vspace{1.2cm}
+{\LARGE \textbf{Rozpoznawanie cyfr pisanych odręcznie}}
+
+\vspace{0.3cm}
+{\Large Sieć neuronowa na zbiorze MNIST}
+
+\vspace{0.5cm}
+{\Large Inteligencja obliczeniowa}
+
+\vfill
+\begin{flushleft}
+\Large Autorzy: \hfill Katarzyna Wróbel, Mateusz Włoczek, Wiktor Wójcik \\[0.3cm]
+\Large Kierunek studiów: \hfill Informatyka i Ekonometria \\[0.3cm]
+\end{flushleft}
+\vfill
+{\textit{\large Kraków, 2025}}
+\end{titlepage}
+
+\clearpage
+\renewcommand{\contentsname}{Spis treści}
+\tableofcontents
+\clearpage
+```
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE, warning = FALSE, message = FALSE,
+                      dev = "cairo_pdf", fig.align = "center", fig.pos = "H",
+                      fig.width = 6.5, fig.height = 3.4)
+options(knitr.kable.NA = "")
+
+library(dplyr)
+library(tidyr)
+library(readr)
+library(ggplot2)
+library(kableExtra)
+library(scales)
+library(patchwork)
+library(forcats)
+
+czcionka <- "Times New Roman"
+paleta <- c(relu = "#1f5f8b", sigmoid = "#c0392b", tanh = "#e6a23c")
+
+theme_projekt <- function(base_size = 10.5) {
+  theme_minimal(base_size = base_size, base_family = czcionka) +
+    theme(panel.grid.minor = element_blank(),
+          strip.text = element_text(face = "bold"),
+          legend.position = "bottom")
+}
+theme_set(theme_projekt())
+update_geom_defaults("text", list(family = czcionka))
+
+liczba <- function(x, d = 2) formatC(x, format = "f", digits = d, big.mark = " ", decimal.mark = ",")
+proc <- function(x, d = 2) paste0(liczba(x, d), "%")
+
+tabela <- function(df, podpis, ...) {
+  kbl(df, format = "latex", booktabs = TRUE, caption = podpis, linesep = "",
+      align = c("l", rep("r", ncol(df) - 1)), ...) %>%
+    kable_styling(latex_options = c("striped", "hold_position"), stripe_color = "gray!12", font_size = 9)
+}
+
+ssn <- read_csv("wyniki/SiecNeuronowa_wyniki.csv", show_col_types = FALSE) %>%
+  mutate(dane = factor(liczba_danych_treningowych, labels = liczba(sort(unique(liczba_danych_treningowych)), 0)),
+         neurony = factor(liczba_neuronow), epoki = factor(liczba_epok),
+         aktywacja = factor(funkcja_aktywacji, levels = c("relu", "sigmoid", "tanh")))
+
+konfig <- ssn %>% group_by(liczba_danych_treningowych, dane, liczba_neuronow, neurony, liczba_epok, epoki, aktywacja) %>%
+  summarise(srednia = mean(dokladnosc), sd = sd(dokladnosc), min = min(dokladnosc), max = max(dokladnosc), .groups = "drop")
+```
+
+# Wstęp
+
+Celem projektu było zbadanie, jak wybrane parametry jednokierunkowej sieci neuronowej wpływają na skuteczność rozpoznawania cyfr pisanych odręcznie. Wykorzystano zbiór MNIST (ang. *Modified National Institute of Standards and Technology*) w wersji pobranej z serwisu Kaggle. Zawiera on 70 000 obrazów cyfr od 0 do 9 o rozdzielczości 28 × 28 pikseli w odcieniach szarości.
+
+Typowym podejściem do tego problemu jest zastosowanie funkcji Softmax w warstwie wyjściowej wraz z entropią krzyżową jako funkcją błędu. W projekcie sprawdzono podejście alternatywne, aby ocenić, czy za jego pomocą można osiągnąć zbliżone wyniki. Sieć zaimplementowano od podstaw w bibliotece NumPy, bez gotowych bibliotek do uczenia głębokiego. Jej konstrukcja była następująca:
+
+* **warstwa wejściowa:** 784 neurony, po jednym na każdy piksel (wartości przeskalowane do przedziału [0, 1]);
+* **jedna warstwa ukryta** o badanej liczbie neuronów i badanej funkcji aktywacji;
+* **warstwa wyjściowa:** 10 neuronów z funkcją tangensa hiperbolicznego. Jako odpowiedź sieci przyjmowano cyfrę odpowiadającą neuronowi o największej wartości wyjściowej;
+* **funkcja błędu:** błąd średniokwadratowy (MSE), $\mathrm{MSE} = \frac{1}{n}\sum_{i=1}^{n}(y_i - \hat{y}_i)^2$;
+* **uczenie:** metoda gradientu prostego z aktualizacją wag po każdym przykładzie (stochastyczny spadek gradientu) i współczynnikiem uczenia 0,1.
+
+Zbiór uczący dobierano z zachowaniem równoliczności klas, a skuteczność mierzono dokładnością (ang. *accuracy*) na zbiorze testowym, czyli odsetkiem poprawnie rozpoznanych cyfr. Klasy w zbiorze MNIST są niemal równoliczne, dlatego nie stosowano miar takich jak precyzja czy czułość.
+
+Zbadano wpływ czterech parametrów (tabela \ref{tab:parametry}). Uczenie sieci nie jest deterministyczne: wagi są losowane, a dane tasowane, dlatego każdą z `r nrow(konfig)` kombinacji powtórzono trzykrotnie. Łącznie wytrenowano `r nrow(ssn)` sieci.
+
+```{r parametry}
+tibble(Parametr = c("Wielkość zbioru uczącego", "Liczba neuronów w warstwie ukrytej", "Liczba epok", "Funkcja aktywacji w warstwie ukrytej"),
+       `Badane wartości` = c("1 000, 10 000, 28 000, 56 000", "10, 20, 30, 50", "10, 20, 30, 50", "ReLU, sigmoidalna, tangens hiperboliczny")) %>%
+  tabela("Badane parametry sieci neuronowej")
+```
+
+# Przegląd literatury
+
+Rozpoznawanie cyfr ze zbioru MNIST jest klasycznym problemem testowym, a w literaturze można znaleźć wiele prac stosujących proste sieci jednokierunkowe:
+
+* Pandey i in. (2020) zastosowali sieć z jedną warstwą ukrytą liczącą 75 neuronów. Po 350 epokach uzyskali dokładność 92% na zbiorze testowym i 95% na zbiorze uczącym. System rozszerzono o segmentację obrazu, pozwalającą rozpoznawać liczby wielocyfrowe.
+* Zhu (2018) użył sieci z jedną warstwą ukrytą liczącą 300 neuronów, entropii krzyżowej i optymalizatora Adam, osiągając dokładność 97,65%. Kompresja wejścia autoenkoderem obniżyła ją do 74,38%.
+* Beohar i Rasool (2021) zastosowali funkcję ReLU w warstwach ukrytych, Softmax w warstwie wyjściowej, dropout oraz optymalizator Adam, uzyskując ok. 96% dokładności po 10 epokach.
+
+Prace te wyznaczają punkt odniesienia: dla prostych sieci jednokierunkowych realne są dokładności rzędu 92–98%.
+
+# Wyniki
+
+## Rozkład dokładności
+
+```{r rozklad, fig.cap="Rozkład dokładności wszystkich wytrenowanych sieci", fig.height=2.8}
+ggplot(ssn, aes(dokladnosc, fill = aktywacja)) +
+  geom_histogram(binwidth = 1, boundary = 0, colour = "white", linewidth = 0.2) +
+  scale_fill_manual(values = paleta) +
+  labs(x = "Dokładność na zbiorze testowym [%]", y = "Liczba sieci", fill = "Funkcja aktywacji")
+med <- median(ssn$dokladnosc); slabe <- sum(ssn$dokladnosc < 80)
+```
+
+Mediana dokładności wszystkich sieci wyniosła `r proc(med)`, a najlepsza sieć rozpoznała poprawnie `r proc(max(ssn$dokladnosc))` cyfr ze zbioru testowego. Rozkład był wyraźnie lewostronnie asymetryczny: większość sieci osiągała 88–95%, ale `r slabe` z nich (`r proc(100 * slabe / nrow(ssn), 1)`) nie przekroczyło 80%, a najsłabsza uzyskała zaledwie `r proc(min(ssn$dokladnosc))`. Jak pokażą kolejne wykresy, słabe sieci wynikały przede wszystkim z bardzo małego zbioru uczącego i małej liczby neuronów.
+
+## Wpływ poszczególnych parametrów
+
+```{r parametry-wykres, fig.cap="Dokładność sieci w zależności od wartości poszczególnych parametrów", fig.height=3.2}
+dl <- ssn %>% select(dokladnosc, `Wielkość zbioru uczącego` = dane, `Liczba neuronów` = neurony,
+                     `Liczba epok` = epoki, `Funkcja aktywacji` = aktywacja) %>%
+  mutate(across(-dokladnosc, as.character)) %>%
+  pivot_longer(-dokladnosc, names_to = "parametr", values_to = "wartosc") %>%
+  mutate(wartosc = factor(wartosc, levels = c("1\u00a0000", "10\u00a0000", "28\u00a0000", "56\u00a0000", "10", "20", "30", "50", "relu", "sigmoid", "tanh")),
+         parametr = factor(parametr, levels = c("Wielkość zbioru uczącego", "Liczba neuronów", "Liczba epok", "Funkcja aktywacji")))
+ggplot(dl, aes(wartosc, dokladnosc)) +
+  geom_boxplot(fill = "#d6e4f0", colour = "#1f5f8b", outlier.size = 0.6, linewidth = 0.35, width = 0.6) +
+  facet_wrap(~ parametr, scales = "free_x", nrow = 1) +
+  labs(x = NULL, y = "Dokładność [%]") +
+  theme(axis.text.x = element_text(size = 7.5))
+efekt <- function(v) ssn %>% group_by(.data[[v]]) %>% summarise(m = median(dokladnosc)) %>% pull(m)
+e_dane <- efekt("liczba_danych_treningowych"); e_neur <- efekt("liczba_neuronow"); e_ep <- efekt("liczba_epok")
+e_akt <- ssn %>% group_by(aktywacja) %>% summarise(m = median(dokladnosc), iqr = IQR(dokladnosc), s = sum(dokladnosc < 80))
+relu_s <- ssn %>% filter(aktywacja == "relu", dokladnosc < 80) %>% count(liczba_danych_treningowych)
+```
+
+Wszystkie trzy parametry liczbowe miały wyraźny wpływ na skuteczność sieci:
+
+* **Wielkość zbioru uczącego:** przejście od 1 000 do 10 000 przykładów podniosło medianę dokładności z `r proc(e_dane[1])` do `r proc(e_dane[2])`. Przy 1 000 przykładów sieć widziała średnio zaledwie 100 obrazów każdej cyfry, co nie wystarczało do nauczenia się ich zróżnicowanego zapisu. Dalsze zwiększanie zbioru dawało już mniejsze korzyści, a przy 56 000 przykładów mediana spadła do `r proc(e_dane[4])`. Przyczynę tego spadku wyjaśniono w podrozdziale o interakcjach parametrów.
+* **Liczba neuronów w warstwie ukrytej:** mediana rosła z `r proc(e_neur[1])` dla 10 neuronów do `r proc(e_neur[4])` dla 50. Dziesięć neuronów stanowiło wąskie gardło: 784 piksele trzeba było „ścisnąć” do 10 wartości, zanim warstwa wyjściowa mogła podjąć decyzję.
+* **Liczba epok:** wydłużanie uczenia poprawiało wyniki łagodniej (`r proc(e_ep[1])` dla 10 epok i `r proc(e_ep[4])` dla 50), ale konsekwentnie. Zmniejszał się przy tym rozrzut wyników.
+
+Funkcje aktywacji dawały zbliżone mediany (`r paste0(e_akt$aktywacja, ": ", proc(e_akt$m), collapse = ", ")`), lecz różniły się stabilnością. Funkcja sigmoidalna dawała najwyższą medianę. ReLU miała najwięcej sieci o dokładności poniżej 80% (`r e_akt$s[1]`): `r relu_s$n[relu_s$liczba_danych_treningowych == 1000]` z nich uczono na najmniejszym, a `r relu_s$n[relu_s$liczba_danych_treningowych == 56000]` na największym zbiorze uczącym.
+
+## Interakcje parametrów
+
+Wpływ funkcji aktywacji zależał od pozostałych parametrów, dlatego na rysunku \ref{fig:interakcje} przedstawiono średnią dokładność dla każdej kombinacji liczby neuronów i liczby epok, osobno dla każdej funkcji aktywacji i wielkości zbioru uczącego.
+
+```{r interakcje, fig.cap="Średnia dokładność (z trzech powtórzeń) dla wszystkich kombinacji parametrów", fig.height=6.2}
+ggplot(konfig, aes(epoki, neurony, fill = srednia)) +
+  geom_tile(colour = "white", linewidth = 0.6) +
+  geom_text(aes(label = liczba(srednia, 1), colour = srednia < 75), size = 2.3, show.legend = FALSE) +
+  scale_colour_manual(values = c(`TRUE` = "white", `FALSE` = "grey15")) +
+  scale_fill_gradientn(colours = c("#7f1d1d", "#c0392b", "#f3d9a4", "#cfe3f1", "#1f5f8b"),
+                       values = rescale(c(45, 70, 85, 92, 96)), limits = c(45, 96)) +
+  facet_grid(aktywacja ~ paste("Zbiór uczący:", dane)) +
+  labs(x = "Liczba epok", y = "Liczba neuronów", fill = "Średnia\ndokładność [%]") +
+  theme(legend.position = "right", panel.grid = element_blank(), strip.text = element_text(size = 8.5))
+```
+
+```{r spadek}
+sp <- konfig %>% filter(liczba_danych_treningowych %in% c(28000, 56000)) %>%
+  group_by(aktywacja, liczba_danych_treningowych) %>% summarise(m = mean(srednia), .groups = "drop") %>%
+  pivot_wider(names_from = liczba_danych_treningowych, values_from = m)
+relu56 <- konfig %>% filter(aktywacja == "relu", liczba_danych_treningowych == 56000)
+relu56_n10 <- relu56 %>% filter(liczba_neuronow == 10) %>% pull(srednia) %>% mean()
+zwyc <- konfig %>% group_by(liczba_danych_treningowych, liczba_neuronow, liczba_epok) %>% slice_max(srednia, n = 1) %>% ungroup()
+zw_srednie <- zwyc %>% filter(liczba_danych_treningowych %in% c(10000, 28000))
+zw_56 <- zwyc %>% filter(liczba_danych_treningowych == 56000)
+sig_1000_10 <- konfig %>% filter(liczba_danych_treningowych == 1000, liczba_epok == 10) %>% group_by(aktywacja) %>% summarise(m = mean(srednia))
+```
+
+Z wykresu wynikają trzy obserwacje:
+
+* **ReLU była najlepsza przy średnich zbiorach uczących.** Dla 10 000 i 28 000 przykładów dawała najwyższą średnią dokładność w `r sum(zw_srednie$aktywacja == "relu")` z `r nrow(zw_srednie)` kombinacji liczby neuronów i epok. Nie nasyca się dla dużych wartości, więc gradient nie zanika i sieć szybko się uczy.
+* **ReLU traciła stabilność przy dużym zbiorze uczącym.** Przy 56 000 przykładów jej średnia dokładność spadła z `r proc(sp[["28000"]][1])` (28 000 przykładów) do `r proc(sp[["56000"]][1])`, a dla 10 neuronów do `r proc(relu56_n10)`. Wagi aktualizowano po każdym przykładzie ze stosunkowo dużym współczynnikiem uczenia 0,1, a ReLU nie ogranicza wartości wyjściowych. Przy dwukrotnie większej liczbie aktualizacji w każdej epoce rosło ryzyko, że część neuronów „obumrze” (będzie stale zwracać zero) albo że wagi zaczną oscylować. Podobny, choć słabszy spadek wystąpił dla tangensa hiperbolicznego (z `r proc(sp[["28000"]][3])` do `r proc(sp[["56000"]][3])`). Funkcja sigmoidalna była na to odporna (`r proc(sp[["28000"]][2])` i `r proc(sp[["56000"]][2])`).
+* **Funkcja sigmoidalna wymagała większej liczby epok, ale była najstabilniejsza.** Na najmniejszym zbiorze przy 10 epokach uczyła się najwolniej (średnio `r proc(sig_1000_10$m[2])` wobec `r proc(sig_1000_10$m[1])` dla ReLU i `r proc(sig_1000_10$m[3])` dla tangensa). Przy 56 000 przykładów była najlepsza we wszystkich `r nrow(zw_56)` kombinacjach liczby neuronów i epok.
+
+## Stabilność wyników
+
+```{r stabilnosc, fig.cap="Rozrzut dokładności między trzema powtórzeniami tej samej konfiguracji", fig.height=2.9}
+ggplot(konfig, aes(dane, max - min, fill = aktywacja)) +
+  geom_boxplot(outlier.size = 0.6, linewidth = 0.3, position = position_dodge(0.8), width = 0.7) +
+  scale_fill_manual(values = alpha(paleta, 0.8)) +
+  scale_y_sqrt() +
+  labs(x = "Wielkość zbioru uczącego", y = "Rozstęp wyników [p.p.]", fill = "Funkcja aktywacji")
+roz <- konfig %>% group_by(aktywacja) %>% summarise(m = median(max - min), mx = max(max - min))
+```
+
+Wyniki tej samej konfiguracji potrafiły się istotnie różnić między powtórzeniami. Mediana rozstępu wynosiła `r paste0(roz$aktywacja, " ", liczba(roz$m, 1), " p.p.", collapse = ", ")`, ale w skrajnych przypadkach różnica między najlepszym i najgorszym powtórzeniem sięgała `r liczba(max(roz$mx), 1)` p.p. Największą zmienność obserwowano dla najmniejszego zbioru uczącego oraz dla ReLU przy największym zbiorze. Przy trzech powtórzeniach pojedyncze nieudane uczenie wyraźnie zaniża średnią, dlatego wnioski dotyczące porównań konfiguracji o podobnej skuteczności należy traktować ostrożnie.
+
+## Siła wpływu parametrów
+
+Aby porównać siłę wpływu parametrów, oszacowano model analizy wariancji z efektami głównymi wszystkich czterech parametrów oraz interakcjami funkcji aktywacji z pozostałymi parametrami. Udział sumy kwadratów danego czynnika w całkowitej sumie kwadratów (współczynnik $\eta^2$) informuje, jaką część zmienności dokładności można przypisać temu czynnikowi.
+
+```{r anova}
+m <- aov(dokladnosc ~ (dane + neurony + epoki) * aktywacja, data = ssn)
+a <- summary(m)[[1]]
+nazwy <- c(dane = "Wielkość zbioru uczącego", neurony = "Liczba neuronów", epoki = "Liczba epok",
+           aktywacja = "Funkcja aktywacji", `dane:aktywacja` = "Zbiór uczący × aktywacja",
+           `neurony:aktywacja` = "Neurony × aktywacja", `epoki:aktywacja` = "Epoki × aktywacja", Residuals = "Reszta")
+eta <- tibble(czynnik = trimws(rownames(a)), ss = a$`Sum Sq`, df = a$Df, p = a$`Pr(>F)`) %>%
+  mutate(eta2 = ss / sum(ss), Czynnik = nazwy[czynnik])
+eta %>% transmute(Czynnik, `Stopnie swobody` = df, `$\\eta^2$` = sub("%", "\\%", proc(100 * eta2, 1), fixed = TRUE),
+                  `p-value` = ifelse(is.na(p), "", ifelse(p < 0.001, "$<$ 0,001", liczba(p, 3)))) %>%
+  tabela("Analiza wariancji dokładności sieci", escape = FALSE)
+e <- setNames(eta$eta2, eta$czynnik)
+```
+
+Najsilniejszym czynnikiem była wielkość zbioru uczącego (`r proc(100 * e[["dane"]], 1)` zmienności), a w dalszej kolejności liczba neuronów (`r proc(100 * e[["neurony"]], 1)`) i liczba epok (`r proc(100 * e[["epoki"]], 1)`). Sama funkcja aktywacji wyjaśniała niewiele (`r proc(100 * e[["aktywacja"]], 1)`), ale jej interakcja z wielkością zbioru uczącego była istotna (`r proc(100 * e[["dane:aktywacja"]], 1)`), co potwierdza wcześniejsze obserwacje dotyczące ReLU. Rozkład dokładności był asymetryczny, a wariancje w grupach nierówne, dlatego wartości p należy traktować orientacyjnie. Same udziały $\eta^2$ zachowują jednak sens opisowy.
+
+## Najlepsze konfiguracje
+
+```{r najlepsze}
+konfig %>% arrange(desc(srednia)) %>% slice(1:10) %>%
+  transmute(`Zbiór uczący` = dane, Neurony = liczba_neuronow, Epoki = liczba_epok, Aktywacja = aktywacja,
+            `Średnia dokładność` = proc(srednia), `Odch. std. [p.p.]` = liczba(sd, 2),
+            `Min.` = proc(min), `Maks.` = proc(max)) %>%
+  tabela("Dziesięć konfiguracji o najwyższej średniej dokładności")
+best <- konfig %>% arrange(desc(srednia)) %>% slice(1)
+```
+
+Najlepsza konfiguracja (`r best$liczba_neuronow` neuronów, `r best$liczba_epok` epok, `r best$aktywacja`, `r liczba(best$liczba_danych_treningowych, 0)` przykładów uczących) osiągnęła średnio `r proc(best$srednia)` dokładności przy bardzo małym rozrzucie. W pierwszej dziesiątce dominowały sieci z 30–50 neuronami, uczone przez co najmniej 30 epok, na zbiorach liczących 28 000 lub 56 000 przykładów. Najwięcej z nich korzystało z ReLU lub funkcji sigmoidalnej.
+
+# Podsumowanie
+
+Prosta sieć z jedną warstwą ukrytą, zaimplementowana od podstaw i uczona z użyciem błędu średniokwadratowego zamiast entropii krzyżowej, okazała się skuteczna. Najlepsze konfiguracje rozpoznawały poprawnie ok. 95–96% cyfr. Jest to wynik porównywalny z pracami z przeglądu literatury (92–97,65%), mimo braku Softmaxa, entropii krzyżowej i zaawansowanych optymalizatorów.
+
+Najważniejsze wnioski:
+
+* **wielkość zbioru uczącego** miała największy wpływ na skuteczność. Bardzo mały zbiór (1 000 przykładów) prowadził do słabych i niestabilnych modeli;
+* **liczba neuronów** w warstwie ukrytej powinna wynosić co najmniej 20–30, ponieważ 10 neuronów stanowiło wąskie gardło sieci;
+* **dłuższe uczenie** konsekwentnie, choć łagodnie, poprawiało wyniki i zmniejszało ich rozrzut;
+* **wybór funkcji aktywacji** zależał od pozostałych parametrów. ReLU uczyła się szybko i dobrze sprawdzała się w mniejszych sieciach, ale przy dużym zbiorze uczącym i stałym współczynniku uczenia 0,1 traciła stabilność. Funkcja sigmoidalna potrzebowała więcej epok, za to dawała najwyższe i najbardziej powtarzalne wyniki.
+
+Wyniki można by poprawić, stosując Softmax z entropią krzyżową, uczenie na minipaczkach, malejący współczynnik uczenia lub optymalizator Adam. Wskazane byłoby też zwiększenie liczby powtórzeń, aby ograniczyć wpływ pojedynczych nieudanych przebiegów.
+
+\vspace{1em}
+\small
+\noindent\textbf{Literatura}
+
+* Beohar, D., Rasool, A. (2021). Handwritten digit recognition of MNIST dataset using deep learning state-of-the-art artificial neural network (ANN) and convolutional neural network (CNN). *2021 International Conference on Emerging Smart Computing and Informatics (ESCI)*, 542–548. IEEE.
+* Pandey, P., Gupta, R., Khan, M., Iqbal, S. (2020). Multi-digit number classification using MNIST and ANN. *International Journal of Engineering Research*, 9(05), 415–421.
+* Zhu, W. (2018). Classification of MNIST handwritten digit database using neural network. *Proceedings of the Research School of Computer Science*, Australian National University.
+* Zbiór danych: *MNIST original*, https://www.kaggle.com/datasets/avnishnish/mnist-original (dostęp: 20.01.2025).
