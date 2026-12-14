@@ -94,6 +94,7 @@ Median gap to the optimum in the variant analysis:
 Projekt 1 - Problem komiwojażera/
 ├── Problem-komiwojazera.Rmd          # analysis report (R Markdown → PDF)
 ├── Problem-komiwojazera.pdf          # rendered report
+├── wciecia.lua                       # Pandoc filter: paragraph indentation
 ├── requirements.txt
 ├── algorytmy/
 │   ├── nn.py                         # nearest neighbour
