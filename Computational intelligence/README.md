@@ -4,7 +4,7 @@ Projects completed for the **Computational Intelligence** (*Inteligencja oblicze
 
 | Project | Topic | Methods | Report |
 |---|---|---|---|
-| [Projekt 1 - Problem komiwojażera](https://github.com/wwapp7/Undergraduate-projects/tree/main/Computational%20intelligence/Projekt%201%20-%20Problem%20komiwoja%C5%BCera) | Travelling Salesman Problem on three TSPLIB instances (48, 76 and 127 cities) | Nearest neighbour, multi-start hill climbing, simulated annealing, tabu search, genetic algorithm (with three crossover modifications), ant colony optimisation, Excel Solver | [PDF](Projekt%201%20-%20Problem%20komiwojaz%CC%87era/Problem-komiwojazera.pdf) |
+| [Projekt 1 - Problem komiwojażera](https://github.com/wwapp7/Undergraduate-projects/tree/main/Computational%20intelligence/Projekt%201%20-%20Problem%20komiwoja%C5%BCera) | Travelling Salesman Problem on three TSPLIB instances (48, 76 and 127 cities) | Nearest neighbour, multi-start hill climbing, simulated annealing, tabu search, genetic algorithm (with three crossover modifications), ant colony optimisation, Excel Solver | [PDF](Projekt%202%20-%20Sie%C4%87%20neuronowa%20MNIST/Siec-neuronowa-MNIST.pdf) |
 | [Projekt 2 - Sieć neuronowa MNIST](https://github.com/wwapp7/Undergraduate-projects/tree/main/Computational%20intelligence/Projekt%202%20-%20Sie%C4%87%20neuronowa%20MNIST) | Handwritten digit recognition with a neural network written from scratch | Feed-forward network in NumPy, hyperparameter grid (576 trained networks), ANOVA of the results | [PDF](Projekt%202%20-%20Siec%CC%81%20neuronowa%20MNIST/Siec-neuronowa-MNIST.pdf) |
 
 ## Highlights
