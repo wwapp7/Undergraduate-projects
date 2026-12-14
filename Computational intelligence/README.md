@@ -2,8 +2,6 @@
 
 Projects completed for the **Computational Intelligence** (*Inteligencja obliczeniowa*) course at the AGH University of Krakow, Faculty of Management (Computer Science and Econometrics, 5th semester, January 2025).
 
-**Authors:** Katarzyna Wróbel, Mateusz Włoczek, Wiktor Wójcik
-
 | Project | Topic | Methods | Report |
 |---|---|---|---|
 | [Projekt 1 - Problem komiwojażera](Projekt%201%20-%20Problem%20komiwojaz%CC%87era) | Travelling Salesman Problem on three TSPLIB instances (48, 76 and 127 cities) | Nearest neighbour, multi-start hill climbing, simulated annealing, tabu search, genetic algorithm (with three crossover modifications), ant colony optimisation, Excel Solver | [PDF](Projekt%201%20-%20Problem%20komiwojaz%CC%87era/Problem-komiwojazera.pdf) |
@@ -20,3 +18,7 @@ Projects completed for the **Computational Intelligence** (*Inteligencja oblicze
 - **R Markdown** (ggplot2, kableExtra) for the analysis, rendered to PDF with XeLaTeX and the Eisvogel template.
 
 Both reports are written in Polish. Each project folder has its own README with details, the folder structure and instructions for running the code.
+
+## Authors
+
+Katarzyna Wróbel, Mateusz Włoczek, Wiktor Wójcik
