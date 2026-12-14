@@ -1,0 +1,535 @@
+---
+title: "Ilościowe miary ryzyka kursu EUR/PLN"
+author: "Wiktor Wójcik"
+date: "2025-01-31"
+output:
+  rmdformats::downcute:
+    toc_depth: 3
+    df_print: paged
+    code_folding: hide
+    dev: "svglite"
+    mathjax: null
+    pandoc_args: ["--mathml"]
+    version: 5
+    bootswatch: flatly
+---
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+knitr::opts_chunk$set(warning = FALSE, message = FALSE)
+knitr::opts_chunk$set(dev = 'svglite', dev.args = list(bg = "transparent"))
+options(knitr.kable.NA = "–")
+```
+```{css, echo=FALSE}
+h1 {
+  text-align: center;
+}
+
+h4 {
+  text-align: right;
+}
+
+math {
+  font-size: 1.15em;
+}
+
+:root, body, * {
+  scrollbar-color:
+    color-mix(in srgb, var(--text-color) 40%, transparent)
+    var(--page-background) !important;
+
+  scrollbar-width: thin !important;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--page-background);
+}
+
+::-webkit-scrollbar-thumb {
+  background-color:
+    color-mix(in srgb, var(--text-color) 40%, transparent);
+
+  border-radius: 5px;
+  border: 2px solid var(--page-background);
+}
+
+::-webkit-scrollbar-corner {
+  background: var(--page-background);
+}
+```
+```{r, echo=FALSE}
+library(dplyr)
+library(tidyr)
+library(ggplot2)
+library(psych)
+library(knitr)
+library(kableExtra)
+
+theme_dynamic <- function() {
+  theme_minimal(base_size = 12) +
+    theme(
+      plot.title = element_text(color = "gray50"),
+      plot.subtitle = element_text(color = "gray50"),
+      axis.title = element_text(color = "gray50"),
+      axis.text = element_text(color = "gray50"),
+      axis.text.x = element_text(color = "gray50"),
+      strip.text = element_text(color = "gray50"),
+      legend.title = element_text(color = "gray50"),
+      legend.text = element_text(color = "gray50"),
+      plot.background = element_rect(fill = "transparent", color = NA),
+      panel.background = element_rect(fill = "transparent", color = NA),
+      legend.background = element_rect(fill = "transparent", color = NA),
+      panel.grid.major = element_blank(),
+      panel.grid.minor = element_line(color = "gray50")
+    )
+}
+
+tytul_wykresu <- function() {
+  theme(plot.title = element_text(size = 14, face = "bold", hjust = 0.5),
+        plot.subtitle = element_text(hjust = 0.5))
+}
+
+tabela <- function(df, podpis = NULL, cyfry = 2, wysokosc = NULL, ...) {
+  wynik <- kbl(df,
+               format = "html",
+               digits = cyfry,
+               align = "c",
+               escape = FALSE,
+               caption = if (!is.null(podpis)) paste0("<div style='text-align:center;'>", podpis, "</div>"),
+               ...) %>%
+    kable_styling(full_width = TRUE, position = "center") %>%
+    row_spec(0, bold = TRUE, color = "white", background = "black")
+  if (nrow(df) > 0) {
+    wynik <- row_spec(wynik, seq_len(nrow(df)), color = "var(--text-color)", background = "var(--background-color)")
+  }
+  if (!is.null(wysokosc)) {
+    wynik <- scroll_box(wynik, width = "100%", height = wysokosc)
+  }
+  wynik
+}
+
+liczba <- function(x, cyfry = 2) {
+  format(round(x, cyfry), decimal.mark = ",", nsmall = cyfry)
+}
+
+format_p <- function(p) {
+  if (p < 0.001) "p < 0,001" else paste0("p = ", liczba(p, 3))
+}
+
+kolory_miar <- c("Strata" = "gray60", "VaR" = "#5fa8d3", "ES" = "#b2182b")
+kolory_metod <- c("Historyczna" = "#5fa8d3", "Historyczna z wagami" = "#e6a23c", "EWMA" = "#b2182b")
+```
+
+# Wstęp
+
+Dane uwzględnione w projekcie pochodzą ze strony [Stooq](https://stooq.pl/q/?s=eurpln). Opisują dzienny kurs euro wyrażony w złotych w latach 2011–2018. W badaniu wyznaczone zostaną dwie ilościowe miary ryzyka – wartość zagrożona (*Value at Risk*, VaR) oraz oczekiwany niedobór (*Expected Shortfall*, ES) – trzema metodami, tj. historyczną, historyczną z wagami oraz EWMA. Następnie prognozy VaR zostaną ocenione w okresie 2015–2016 za pomocą testów wstecznych: testu Kupca, testu opartego na rozkładzie dwumianowym oraz testu Christoffersena.
+
+```{r}
+eurpln_d <- read.csv("data/eurpln_d.csv")
+eurpln_d$Data <- as.Date(eurpln_d$Data, format = "%Y-%m-%d")
+```
+
+# Opis danych
+
+Zanim przejdziemy do właściwej części projektu, wykonamy wstępną analizę naszych danych. Na początku przedstawimy poglądowy wykres kursu zamknięcia.
+
+```{r, fig.width=10, fig.height=4.5}
+ggplot(eurpln_d, aes(x = Data, y = Zamkniecie)) +
+  geom_line(color = "#5fa8d3") +
+  labs(title = "Kurs zamknięcia EUR/PLN", x = "Data", y = "Kurs (PLN)") +
+  theme_dynamic() +
+  tytul_wykresu()
+```
+
+Teraz przejdziemy do obliczenia interesującej nas zmiennej, czyli logarytmicznej stopy zwrotu $r_t = \ln(P_t / P_{t-1})$.
+
+```{r, fig.width=10, fig.height=4.5}
+eurpln_d <- eurpln_d %>%
+  arrange(Data) %>%
+  mutate(logarytmiczne = log(Zamkniecie / lag(Zamkniecie)))
+
+ggplot(filter(eurpln_d, !is.na(logarytmiczne)), aes(x = Data, y = logarytmiczne)) +
+  geom_line(color = "#5fa8d3", linewidth = 0.3) +
+  labs(title = "Logarytmiczne stopy zwrotu", x = "Data", y = "Stopa zwrotu") +
+  theme_dynamic() +
+  tytul_wykresu()
+```
+
+Wykres stóp zwrotu jest gęsty, ponieważ obejmuje ponad dwa tysiące notowań, ale widać na nim okresy spokojniejsze i okresy wyraźnie większych wahań, np. na przełomie 2011 i 2012 roku. Takie skupianie się zmienności jest typowe dla szeregów finansowych i ma znaczenie przy wyborze metody szacowania ryzyka. Wyznaczymy jeszcze podstawowe statystyki opisowe stóp zwrotu.
+
+```{r}
+stopy_logarytmiczne <- na.omit(eurpln_d$logarytmiczne)
+statystyki <- describe(stopy_logarytmiczne)
+
+tibble(`Liczba obserwacji` = statystyki$n,
+       Średnia = statystyki$mean,
+       Mediana = statystyki$median,
+       `Odch. std.` = statystyki$sd,
+       Min. = statystyki$min,
+       Maks. = statystyki$max,
+       Skośność = statystyki$skew,
+       Kurtoza = statystyki$kurtosis) %>%
+  tabela(podpis = "Statystyki opisowe logarytmicznych stóp zwrotu", cyfry = 4)
+```
+
+Logarytmiczne stopy zwrotu charakteryzują się średnią praktycznie równą 0, co sugeruje brak wyraźnego trendu wzrostowego ani spadkowego. Dzienne wahania kursu są niewielkie: odchylenie standardowe wynosi `r liczba(statystyki$sd * 100)`%, a stopy zwrotu mieszczą się w zakresie od `r liczba(statystyki$min * 100)`% do `r liczba(statystyki$max * 100)`%. Rozkład jest niemal symetryczny (skośność `r liczba(statystyki$skew)`), ale wysoka kurtoza nadwyżkowa (`r liczba(statystyki$kurtosis)`) wskazuje na grube ogony, czyli częstsze niż w rozkładzie normalnym występowanie dużych zmian kursu. Współczynnika zmienności nie obliczono, ponieważ przy średniej bliskiej zera nie ma on interpretacji.
+
+Ostatnim krokiem przed rozpoczęciem właściwej części projektu będzie zamienienie logarytmicznych stóp zwrotu na straty $L_t = -r_t$, ponieważ to na ich podstawie będziemy wyznaczać VaR i ES. Dodatnia wartość straty oznacza spadek kursu euro, czyli stratę dla posiadacza euro.
+
+```{r}
+straty_z_datami <- eurpln_d %>%
+  filter(!is.na(logarytmiczne)) %>%
+  transmute(Data, Straty = -logarytmiczne)
+```
+
+# Metody wyznaczania VaR i ES
+
+Po wstępnym zapoznaniu się z danymi oraz przygotowaniu ich pod projekt możemy teraz przejść do implementacji metod wyznaczania VaR i ES. Dla poziomu ufności $1 - \alpha$:
+
+- $\mathrm{VaR}_{1-\alpha}$ to strata, która w kolejnym dniu zostanie przekroczona z prawdopodobieństwem $\alpha$, czyli kwantyl rzędu $1 - \alpha$ rozkładu strat,
+- $\mathrm{ES}_{1-\alpha}$ to oczekiwana strata pod warunkiem, że przekroczy ona VaR.
+
+We wszystkich metodach przyjęto poziom ufności 99% ($\alpha = 0{,}01$) oraz okno 500 ostatnich obserwacji. Prognoza na dany dzień korzysta wyłącznie z danych z dni poprzednich, dzięki czemu można ją później porównać z rzeczywistą stratą.
+
+```{r}
+okno <- 500
+poziom_ufnosci <- 0.99
+alfa <- 1 - poziom_ufnosci
+
+wykres_var <- function(wyniki, tytul) {
+  wyniki %>%
+    left_join(straty_z_datami, by = "Data") %>%
+    ggplot(aes(x = Data)) +
+    geom_line(aes(y = Straty, color = "Strata"), linewidth = 0.25) +
+    geom_line(aes(y = var, color = "VaR"), linewidth = 0.8) +
+    geom_line(aes(y = es, color = "ES"), linewidth = 0.8) +
+    scale_color_manual(values = kolory_miar, breaks = names(kolory_miar)) +
+    labs(title = tytul, subtitle = "Poziom ufności 99%, okno 500 obserwacji",
+         x = "Data", y = "Strata", color = NULL) +
+    theme_dynamic() +
+    tytul_wykresu() +
+    theme(legend.position = "bottom")
+}
+```
+
+## Metoda historyczna
+
+Metoda historyczna szacuje przyszłe straty na podstawie analizy przeszłych danych rynkowych, zakładając, że historyczne zmiany cen odzwierciedlają potencjalne przyszłe wahania. Choć nie zawsze jest najdokładniejsza, jej główną zaletą jest prostota. Aby obliczyć VaR, należy wyznaczyć straty na podstawie logarytmicznych stóp zwrotu, określić okno czasowe oraz poziom ufności, a następnie wybrać kwantyl strat z okna odpowiadający danemu poziomowi. ES jest średnią strat z okna, które są nie mniejsze od VaR.
+
+```{r}
+var_historyczny <- function(dane, okno, poziom_ufnosci) {
+  indeksy <- (okno + 1):nrow(dane)
+  wyniki <- sapply(indeksy, function(i) {
+    dane_okno <- dane$Straty[(i - okno):(i - 1)]
+    var <- quantile(dane_okno, poziom_ufnosci, names = FALSE)
+    c(var = var, es = mean(dane_okno[dane_okno >= var]))
+  })
+  data.frame(Data = dane$Data[indeksy], var = wyniki["var", ], es = wyniki["es", ])
+}
+```
+
+Po implementacji możemy przejść do przedstawienia wyników na wykresie.
+
+```{r, fig.width=10, fig.height=5}
+var_hist <- var_historyczny(straty_z_datami, okno, poziom_ufnosci)
+
+wykres_var(var_hist, "Metoda historyczna")
+```
+
+VaR i ES w metodzie historycznej zmieniają się skokowo. Każda duża strata wpływa na wynik przez dokładnie 500 dni, a gdy wypada z okna, obie miary nagle spadają.
+
+## Metoda historyczna z wagami
+
+Obliczanie VaR i ES metodą historyczną z wagami jest bardziej złożone niż w wariancie bez wag. Każdej obserwacji z okna przypisujemy wagę, która maleje wraz z jej wiekiem:
+$$
+w_j = \frac{q^{\,n - j}(1 - q)}{1 - q^{\,n}}, \quad j = 1, \dots, n,
+$$
+gdzie $n$ to długość okna, $j = n$ oznacza najnowszą obserwację, a $q = 0{,}995$. VaR wyznaczamy, sortując straty od największej, sumując ich wagi i wybierając stratę, dla której suma wag jako pierwsza osiąga poziom $\alpha$. Większa trudność pojawia się przy obliczaniu ES, ponieważ suma wag strat nie mniejszych od VaR zazwyczaj nie wynosi dokładnie $\alpha$. Dlatego waga przypisana do VaR musi zostać skorygowana tak, by suma wag była równa $\alpha$. Po tej korekcie ES obliczamy jako średnią ważoną strat nie mniejszych od VaR.
+
+```{r}
+var_historyczny_z_wagami <- function(dane, okno, q, poziom_ufnosci) {
+  alfa <- 1 - poziom_ufnosci
+  wagi <- q^(okno - 1:okno) * (1 - q) / (1 - q^okno)
+  indeksy <- (okno + 1):nrow(dane)
+  wyniki <- sapply(indeksy, function(i) {
+    dane_okno <- dane$Straty[(i - okno):(i - 1)]
+    kolejnosc <- order(dane_okno, decreasing = TRUE)
+    straty_posortowane <- dane_okno[kolejnosc]
+    wagi_posortowane <- wagi[kolejnosc]
+    wagi_skumulowane <- cumsum(wagi_posortowane)
+    var_indeks <- which(wagi_skumulowane >= alfa)[1]
+    wagi_es <- wagi_posortowane[1:var_indeks]
+    wagi_es[var_indeks] <- alfa - if (var_indeks > 1) wagi_skumulowane[var_indeks - 1] else 0
+    c(var = straty_posortowane[var_indeks],
+      es = sum(straty_posortowane[1:var_indeks] * wagi_es) / alfa)
+  })
+  data.frame(Data = dane$Data[indeksy], var = wyniki["var", ], es = wyniki["es", ])
+}
+```
+
+Nanieśmy teraz wyniki na wykres.
+
+```{r, fig.width=10, fig.height=5}
+q <- 0.995
+var_hist_wagi <- var_historyczny_z_wagami(straty_z_datami, okno, q, poziom_ufnosci)
+
+wykres_var(var_hist_wagi, "Metoda historyczna z wagami")
+```
+
+Dzięki wagom niedawne straty mają większy wpływ na wynik, więc VaR i ES szybciej reagują na wzrost zmienności, a duże straty sprzed wielu miesięcy stopniowo tracą na znaczeniu, zamiast nagle wypadać z okna.
+
+## Metoda EWMA
+
+Metoda EWMA w obliczaniu VaR jest bardziej złożona, ponieważ uwzględnia dynamiczne zmiany zmienności, aktualizowane codziennie. Zaczynamy od estymacji wariancji dla każdego dnia według wzoru:
+$$
+\sigma_t^2 = \lambda \sigma_{t-1}^2 + (1 - \lambda) L_{t-1}^2,
+$$
+gdzie:
+
+- $\sigma_t^2$ to wariancja estymowana na dzień $t$,
+- $\lambda$ to współczynnik wygładzania,
+- $L_{t-1}$ to strata z poprzedniego dnia.
+
+Następnie tworzymy scenariusze dla każdego dnia, skalując historyczne straty względem bieżącej zmienności: $L_j \cdot \sigma_t / \sigma_j$. Po uzyskaniu pełnego scenariusza stosujemy standardową metodę historyczną do wyznaczenia VaR i ES. Współczynnik wygładzania ustalono na $\lambda = 0{,}94$, czyli wartość stosowaną w metodologii RiskMetrics dla danych dziennych. Przy wartości bliższej 1 zmienność aktualizowałaby się na tyle wolno, że wyniki niemal nie różniłyby się od zwykłej metody historycznej.
+
+```{r}
+var_ewma <- function(dane, okno, lambda, poziom_ufnosci) {
+  zmiennosc <- numeric(nrow(dane))
+  zmiennosc[1] <- sd(dane$Straty[1:okno])
+  for (i in 2:nrow(dane)) {
+    zmiennosc[i] <- sqrt(lambda * zmiennosc[i - 1]^2 + (1 - lambda) * dane$Straty[i - 1]^2)
+  }
+  indeksy <- (okno + 1):nrow(dane)
+  wyniki <- sapply(indeksy, function(i) {
+    scenariusze <- dane$Straty[(i - okno):(i - 1)] * zmiennosc[i] / zmiennosc[(i - okno):(i - 1)]
+    var <- quantile(scenariusze, poziom_ufnosci, names = FALSE)
+    c(var = var, es = mean(scenariusze[scenariusze >= var]))
+  })
+  data.frame(Data = dane$Data[indeksy], var = wyniki["var", ], es = wyniki["es", ])
+}
+```
+
+Sprawdźmy, jak wyglądają wyniki na wykresie.
+
+```{r, fig.width=10, fig.height=5}
+lambda <- 0.94
+var_metoda_ewma <- var_ewma(straty_z_datami, okno, lambda, poziom_ufnosci)
+
+wykres_var(var_metoda_ewma, "Metoda EWMA")
+```
+
+VaR i ES wyznaczone metodą EWMA zmieniają się najbardziej dynamicznie ze wszystkich metod. Rosną zaraz po dniach z dużymi stratami i szybko spadają, gdy rynek się uspokaja.
+
+## Porównanie metod
+
+```{r, fig.width=10, fig.height=5}
+porownanie_var <- bind_rows(
+  mutate(var_hist, Metoda = "Historyczna"),
+  mutate(var_hist_wagi, Metoda = "Historyczna z wagami"),
+  mutate(var_metoda_ewma, Metoda = "EWMA")
+) %>%
+  mutate(Metoda = factor(Metoda, levels = names(kolory_metod)))
+
+ggplot(porownanie_var, aes(x = Data, y = var, color = Metoda)) +
+  geom_line(linewidth = 0.7) +
+  scale_color_manual(values = kolory_metod) +
+  labs(title = "VaR 99% wyznaczony trzema metodami", x = "Data", y = "VaR", color = NULL) +
+  theme_dynamic() +
+  tytul_wykresu() +
+  theme(legend.position = "bottom")
+
+porownanie_var %>%
+  group_by(Metoda) %>%
+  summarise(`Średni VaR` = mean(var), `Min. VaR` = min(var), `Maks. VaR` = max(var),
+            `Średni ES` = mean(es), `Średni ES / VaR` = mean(es / var)) %>%
+  tabela(podpis = "Porównanie VaR i ES w całym okresie prognoz", cyfry = 4)
+```
+
+Wszystkie trzy metody dają VaR na podobnym przeciętnym poziomie, ale różnią się dynamiką. Metoda historyczna zmienia się najwolniej i skokowo, metoda z wagami reaguje szybciej, a EWMA najszybciej i w najszerszym zakresie. ES jest w każdej metodzie wyższy od VaR, ponieważ uśrednia straty z samego ogona rozkładu.
+
+# Testy wsteczne
+
+Po wyznaczeniu wartości VaR i ES powyższymi metodami przejdziemy teraz do ich porównania. Miarami oceny metod będą testy wsteczne, przeprowadzone w okresie od początku 2015 do końca 2016 roku. Dla każdego dnia z tego okresu porównujemy rzeczywistą stratę z prognozą VaR wyznaczoną na podstawie 500 poprzednich obserwacji. Jeżeli strata jest większa od VaR, mówimy o przekroczeniu (wyjątku).
+
+```{r}
+okres_testow <- c(as.Date("2015-01-01"), as.Date("2016-12-31"))
+
+przygotuj_test <- function(wyniki) {
+  wyniki %>%
+    filter(Data >= okres_testow[1], Data <= okres_testow[2]) %>%
+    left_join(straty_z_datami, by = "Data") %>%
+    mutate(przekroczenie = Straty > var)
+}
+
+testowane <- list(
+  "Historyczna" = przygotuj_test(var_hist),
+  "Historyczna z wagami" = przygotuj_test(var_hist_wagi),
+  "EWMA" = przygotuj_test(var_metoda_ewma)
+)
+
+liczba_dni <- nrow(testowane[[1]])
+przekroczenia <- sapply(testowane, function(x) sum(x$przekroczenie))
+
+tibble(Metoda = names(testowane),
+       `Liczba dni` = liczba_dni,
+       `Oczekiwana liczba przekroczeń` = alfa * liczba_dni,
+       `Liczba przekroczeń` = przekroczenia,
+       `Odsetek przekroczeń` = paste0(liczba(100 * przekroczenia / liczba_dni), "%")) %>%
+  tabela(podpis = "Przekroczenia VaR w latach 2015–2016")
+```
+
+```{r, fig.width=10, fig.height=7}
+bind_rows(testowane, .id = "Metoda") %>%
+  mutate(Metoda = factor(Metoda, levels = names(kolory_metod))) %>%
+  ggplot(aes(x = Data)) +
+  geom_line(aes(y = Straty), color = "gray60", linewidth = 0.3) +
+  geom_line(aes(y = var, color = Metoda), linewidth = 0.8) +
+  geom_point(data = function(d) filter(d, przekroczenie), aes(y = Straty), color = "#b2182b", size = 2.2) +
+  facet_wrap(~ Metoda, ncol = 1) +
+  scale_color_manual(values = kolory_metod, guide = "none") +
+  labs(title = "Straty, VaR 99% i przekroczenia w latach 2015–2016",
+       subtitle = "Czerwone punkty oznaczają dni, w których strata przekroczyła VaR",
+       x = "Data", y = "Strata") +
+  theme_dynamic() +
+  tytul_wykresu()
+```
+
+Przy poziomie ufności 99% w okresie `r liczba_dni` dni oczekujemy około `r liczba(alfa * liczba_dni, 1)` przekroczeń. Metoda historyczna i metoda z wagami dały ich nieco więcej, a EWMA mniej. Czy te różnice są istotne, sprawdzą testy wsteczne.
+
+## Test Kupca
+
+Test Kupca pozwala sprawdzić, czy liczba przypadków, w których rzeczywista strata przekroczyła wartość VaR, jest zgodna z oczekiwaniami wynikającymi z ustalonego poziomu ufności. Hipotezy to:
+
+- $H_0$: odsetek przekroczeń jest równy $\alpha$ (VaR jest poprawnie wyznaczony),
+- $H_1$: odsetek przekroczeń jest różny od $\alpha$ (VaR jest niepoprawnie wyznaczony).
+
+Wzór na statystykę testową, która przy prawdziwej hipotezie zerowej ma asymptotycznie rozkład $\chi^2$ z jednym stopniem swobody, to:
+$$
+LR_{uc} = -2 \left[ x \ln \frac{p}{\hat{p}} + (n - x) \ln \frac{1 - p}{1 - \hat{p}} \right],
+$$
+gdzie:
+
+- $x$ to liczba przekroczeń, a $n$ to liczba dni,
+- $\hat{p} = x / n$ to empiryczna częstość przekroczeń,
+- $p = \alpha$ to częstość przekroczeń zakładana przy wyznaczaniu VaR.
+
+```{r}
+x_ln <- function(x, p) if (x == 0) 0 else x * log(p)
+
+test_kupca <- function(przekroczenie, p) {
+  n <- length(przekroczenie)
+  x <- sum(przekroczenie)
+  p_emp <- x / n
+  statystyka <- -2 * (x_ln(n - x, 1 - p) + x_ln(x, p) - x_ln(n - x, 1 - p_emp) - x_ln(x, p_emp))
+  c(statystyka = statystyka, p = 1 - pchisq(statystyka, df = 1))
+}
+
+wyniki_kupca <- sapply(testowane, function(x) test_kupca(x$przekroczenie, alfa))
+
+tibble(Metoda = names(testowane),
+       `Liczba przekroczeń` = przekroczenia,
+       `Statystyka LR` = wyniki_kupca["statystyka", ],
+       `Wartość p` = wyniki_kupca["p", ]) %>%
+  tabela(podpis = "Wyniki testu Kupca", cyfry = 3)
+```
+
+Dla wszystkich trzech metod wartość p przekracza poziom istotności 0,05 (najmniejsza wynosi `r liczba(min(wyniki_kupca["p", ]), 3)`), a więc nie mamy podstaw do odrzucenia hipotezy zerowej. Liczba przekroczeń jest w każdym przypadku zgodna z założonym poziomem ufności. Najbliżej oczekiwanej liczby przekroczeń jest metoda historyczna z wagami.
+
+## Test oparty na rozkładzie dwumianowym
+
+Test ten opiera się na tym, że przy poprawnie wyznaczonym VaR każdy dzień jest niezależną próbą Bernoulliego z prawdopodobieństwem przekroczenia $\alpha$, więc liczba przekroczeń w $n$ dniach ma rozkład dwumianowy $B(n, \alpha)$. Na przykład dla 99% VaR oczekujemy, że w 1% przypadków straty przekroczą wyznaczoną wartość. Konstruujemy przedział, w którym przy prawdziwej hipotezie zerowej liczba przekroczeń znajdzie się z prawdopodobieństwem około 95%, czyli od kwantyla rzędu 0,025 do kwantyla rzędu 0,975 tego rozkładu, i sprawdzamy, czy rzeczywista liczba przekroczeń mieści się w tym zakresie. Hipotezy testu:
+
+- $H_0$: VaR jest poprawnie wyznaczony,
+- $H_1$: VaR jest niepoprawnie wyznaczony.
+
+```{r}
+test_dwumianowy <- function(przekroczenie, p, poziom_istotnosci) {
+  n <- length(przekroczenie)
+  granice <- qbinom(c(poziom_istotnosci / 2, 1 - poziom_istotnosci / 2), n, p)
+  x <- sum(przekroczenie)
+  c(dolna = granice[1], gorna = granice[2], x = x, wynik = x >= granice[1] & x <= granice[2])
+}
+
+wyniki_dwumianowego <- sapply(testowane, function(x) test_dwumianowy(x$przekroczenie, alfa, 0.05))
+
+tibble(Metoda = names(testowane),
+       `Dolna granica` = wyniki_dwumianowego["dolna", ],
+       `Górna granica` = wyniki_dwumianowego["gorna", ],
+       `Liczba przekroczeń` = wyniki_dwumianowego["x", ],
+       Wynik = ifelse(wyniki_dwumianowego["wynik", ] == 1, "brak podstaw do odrzucenia H0", "odrzucenie H0")) %>%
+  tabela(podpis = "Wyniki testu opartego na rozkładzie dwumianowym")
+```
+
+Jak możemy zaobserwować, liczba przekroczeń dla każdej z metod mieści się w wyznaczonych granicach (od `r wyniki_dwumianowego["dolna", 1]` do `r wyniki_dwumianowego["gorna", 1]`), a więc wszystkie trzy metody zdają ten test. Wynik jest zgodny z testem Kupca, który również ocenia samą liczbę przekroczeń.
+
+## Test Christoffersena
+
+Test Christoffersena służy do sprawdzenia, czy przekroczenia VaR są od siebie niezależne w czasie. Poprawny model powinien bowiem nie tylko dawać właściwą liczbę przekroczeń, ale też nie dopuszczać do ich skupiania się, np. kilku przekroczeń dzień po dniu w okresie zawirowań na rynku. Hipotezy testu to:
+
+- $H_0$: przekroczenia VaR są niezależne w czasie,
+- $H_1$: przekroczenia VaR są zależne w czasie.
+
+Wzór na statystykę testową, która przy prawdziwej hipotezie zerowej ma asymptotycznie rozkład $\chi^2$ z jednym stopniem swobody, to:
+$$
+LR_{ind} = -2 \ln \left[ (1 - \pi)^{u_{00} + u_{10}} \pi^{u_{01} + u_{11}} \right]
++ 2 \ln \left[ (1 - \pi_{01})^{u_{00}} \pi_{01}^{u_{01}} (1 - \pi_{11})^{u_{10}} \pi_{11}^{u_{11}} \right],
+$$
+gdzie:
+
+- $\pi$ to ogólne prawdopodobieństwo przekroczenia VaR,
+- $\pi_{01}$ to warunkowe prawdopodobieństwo przekroczenia VaR pod warunkiem, że dzień poprzedni nie miał przekroczenia,
+- $\pi_{11}$ to warunkowe prawdopodobieństwo przekroczenia VaR pod warunkiem, że dzień poprzedni miał przekroczenie,
+- $u_{00}$ to liczba dni, w których nie wystąpiło przekroczenie i poprzedni dzień także nie miał przekroczenia,
+- $u_{01}$ to liczba dni, w których wystąpiło przekroczenie, ale poprzedni dzień go nie miał,
+- $u_{10}$ to liczba dni, w których nie wystąpiło przekroczenie, ale poprzedni dzień miał przekroczenie,
+- $u_{11}$ to liczba dni, w których wystąpiło przekroczenie i poprzedni dzień także miał przekroczenie.
+
+Suma statystyk testu Kupca i testu Christoffersena, $LR_{cc} = LR_{uc} + LR_{ind}$, tworzy test warunkowego pokrycia, który jednocześnie sprawdza liczbę przekroczeń i ich niezależność. Przy prawdziwej hipotezie zerowej ma ona asymptotycznie rozkład $\chi^2$ z dwoma stopniami swobody.
+
+```{r}
+test_christoffersena <- function(przekroczenie) {
+  poprzedni <- przekroczenie[-length(przekroczenie)]
+  biezacy <- przekroczenie[-1]
+  u00 <- sum(!poprzedni & !biezacy)
+  u01 <- sum(!poprzedni & biezacy)
+  u10 <- sum(poprzedni & !biezacy)
+  u11 <- sum(poprzedni & biezacy)
+  pi <- (u01 + u11) / (u00 + u01 + u10 + u11)
+  pi01 <- u01 / (u00 + u01)
+  pi11 <- if (u10 + u11 > 0) u11 / (u10 + u11) else 0
+  statystyka <- -2 * (x_ln(u00 + u10, 1 - pi) + x_ln(u01 + u11, pi)) +
+    2 * (x_ln(u00, 1 - pi01) + x_ln(u01, pi01) + x_ln(u10, 1 - pi11) + x_ln(u11, pi11))
+  c(u00 = u00, u01 = u01, u10 = u10, u11 = u11, statystyka = statystyka, p = 1 - pchisq(statystyka, df = 1))
+}
+
+wyniki_christoffersena <- sapply(testowane, function(x) test_christoffersena(x$przekroczenie))
+statystyka_cc <- wyniki_kupca["statystyka", ] + wyniki_christoffersena["statystyka", ]
+p_cc <- 1 - pchisq(statystyka_cc, df = 2)
+
+tibble(Metoda = names(testowane),
+       u00 = wyniki_christoffersena["u00", ],
+       u01 = wyniki_christoffersena["u01", ],
+       u10 = wyniki_christoffersena["u10", ],
+       u11 = wyniki_christoffersena["u11", ],
+       `LR ind` = wyniki_christoffersena["statystyka", ],
+       `Wartość p (ind)` = wyniki_christoffersena["p", ],
+       `LR cc` = statystyka_cc,
+       `Wartość p (cc)` = p_cc) %>%
+  tabela(podpis = "Wyniki testu Christoffersena (ind) i testu warunkowego pokrycia (cc)", cyfry = 3)
+```
+
+Dla wszystkich metod wartość p testu Christoffersena przekracza poziom istotności 0,05, a więc nie mamy podstaw do odrzucenia hipotezy zerowej o niezależności przekroczeń. Wyniki obu metod historycznych są jednak na granicy istotności (`r format_p(wyniki_christoffersena["p", "Historyczna"])` oraz `r format_p(wyniki_christoffersena["p", "Historyczna z wagami"])`), ponieważ w obu przypadkach dwa przekroczenia wystąpiły dzień po dniu ($u_{11} = 1$). Przekroczenia w metodzie EWMA są wyraźnie niezależne (`r format_p(wyniki_christoffersena["p", "EWMA"])`), co wynika z tego, że po dniu z dużą stratą metoda ta od razu podnosi VaR. Test warunkowego pokrycia również nie odrzuca hipotezy zerowej dla żadnej z metod.
+
+Przy tak małej liczbie przekroczeń rozkład $\chi^2$ jest jedynie przybliżeniem rozkładu statystyki testowej, więc wartości p bliskie 0,05 należy traktować ostrożnie.
+
+# Podsumowanie
+
+- Wszystkie trzy metody przeszły test Kupca i test oparty na rozkładzie dwumianowym, a więc liczba przekroczeń VaR w latach 2015–2016 była zgodna z poziomem ufności 99%.
+- Najbliżej oczekiwanej liczby przekroczeń (`r liczba(alfa * liczba_dni, 1)`) znalazła się metoda historyczna z wagami (`r przekroczenia[["Historyczna z wagami"]]`), następnie metoda historyczna (`r przekroczenia[["Historyczna"]]`), a metoda EWMA dała ich mniej (`r przekroczenia[["EWMA"]]`), czyli szacowała ryzyko nieco ostrożniej.
+- Żadna metoda nie została odrzucona w teście Christoffersena, ale tylko w przypadku EWMA przekroczenia są wyraźnie niezależne. Obie metody historyczne dopuściły do przekroczeń dzień po dniu, co oznacza, że zbyt wolno reagują na wzrost zmienności.
+
+Biorąc pod uwagę, że wszystkie metody poprawnie odwzorowały liczbę przekroczeń, o wyborze decyduje ich zachowanie w okresach zwiększonej zmienności. Pod tym względem najlepiej wypada metoda EWMA, która jako jedyna nie dopuściła do skupiania się przekroczeń. W okresie testów jej VaR był przeciętnie nieco wyższy niż w metodach historycznych (`r liczba(mean(testowane[["EWMA"]]$var) * 100)`% wobec `r liczba(mean(testowane[["Historyczna"]]$var) * 100)`% i `r liczba(mean(testowane[["Historyczna z wagami"]]$var) * 100)`%), czyli ostrożniejszy. Spośród metod historycznych lepsza jest metoda z wagami, która dała liczbę przekroczeń najbliższą oczekiwanej.

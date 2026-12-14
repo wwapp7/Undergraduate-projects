@@ -1,0 +1,60 @@
+# Quantitative measures of market risk: EUR/PLN
+
+[View the full interactive HTML report](https://wwapp7.github.io/Undergraduate-projects/Quantitative%20measures%20of%20market%20risk/Projekt%20zaliczeniowy/Ilosciowe-miary-ryzyka.html)
+
+A market risk project in R Markdown. It estimates the daily 99% Value at Risk (VaR) and Expected Shortfall (ES) of the EUR/PLN exchange rate with three methods. It then backtests the VaR forecasts over 2015–2016.
+
+The report is written in Polish.
+
+## Methods
+
+- **Historical simulation:** an empirical quantile of losses over a rolling 500-day window.
+- **Weighted historical simulation:** exponentially decaying weights (q = 0.995), with a weight correction for ES.
+- **EWMA (filtered historical simulation):** past losses are rescaled by the ratio of current to past EWMA volatility (λ = 0.94, RiskMetrics).
+- **Backtests:**
+  - Kupiec's unconditional coverage test;
+  - a binomial test;
+  - Christoffersen's independence test;
+  - the combined conditional coverage test.
+
+Every forecast uses only data available before the forecast day, so the backtests are out of sample.
+
+## Key findings
+
+Backtest period: 2015–2016, 517 trading days, 5.2 VaR exceedances expected.
+
+| Method | Exceedances | Kupiec p-value | Christoffersen p-value |
+|---|---|---|---|
+| Historical | 7 | 0.443 | 0.076 |
+| Weighted historical | 6 | 0.721 | 0.052 |
+| EWMA | 3 | 0.298 | 0.851 |
+
+- **No method is rejected:** all three pass the coverage tests (Kupiec and binomial) and Christoffersen's test at the 5% level.
+- **Weighted historical simulation** comes closest to the expected number of exceedances.
+- **Both historical methods** have two exceedances on consecutive days, so their independence p-values are borderline.
+- **EWMA** adapts fastest to changes in volatility and is the only method whose exceedances are clearly independent.
+
+## Data
+
+Daily EUR/PLN quotes from 2011 to 2018, downloaded from [Stooq](https://stooq.pl/q/?s=eurpln) and stored in `data/eurpln_d.csv`.
+
+## Running the report
+
+Install the required packages:
+
+```r
+install.packages(c("dplyr", "tidyr", "ggplot2", "psych", "knitr", "kableExtra",
+                   "rmdformats", "svglite"))
+```
+
+Then open `Ilosciowe-miary-ryzyka.Rmd` in RStudio and click **Knit**, or run:
+
+```r
+rmarkdown::render("Ilosciowe-miary-ryzyka.Rmd")
+```
+
+The rendered report is an HTML page with a light and dark mode, collapsible code and a table of contents.
+
+## Author
+
+Wiktor Wójcik
