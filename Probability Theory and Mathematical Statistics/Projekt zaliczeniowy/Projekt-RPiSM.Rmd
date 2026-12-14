@@ -1,0 +1,905 @@
+---
+title: "Rachunek prawdopodobieństwa i statystyka matematyczna – projekt"
+author: "Wiktor Wójcik"
+date: "2024-01-22"
+output:
+  rmdformats::downcute:
+    toc_depth: 3
+    df_print: paged
+    code_folding: hide
+    dev: "svglite"
+    mathjax: null
+    pandoc_args: ["--mathml"]
+    version: 5
+    bootswatch: flatly
+---
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+knitr::opts_chunk$set(warning = FALSE, message = FALSE)
+knitr::opts_chunk$set(dev = 'svglite', dev.args = list(bg = "transparent"))
+options(knitr.kable.NA = "–")
+```
+```{css, echo=FALSE}
+h1 {
+  text-align: center;
+}
+
+h4 {
+  text-align: right;
+}
+
+math {
+  font-size: 1.15em;
+}
+
+:root, body, * {
+  scrollbar-color:
+    color-mix(in srgb, var(--text-color) 40%, transparent)
+    var(--page-background) !important;
+
+  scrollbar-width: thin !important;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--page-background);
+}
+
+::-webkit-scrollbar-thumb {
+  background-color:
+    color-mix(in srgb, var(--text-color) 40%, transparent);
+
+  border-radius: 5px;
+  border: 2px solid var(--page-background);
+}
+
+::-webkit-scrollbar-corner {
+  background: var(--page-background);
+}
+```
+```{r, echo=FALSE}
+library(dplyr)
+library(tidyr)
+library(ggplot2)
+library(knitr)
+library(kableExtra)
+library(moments)
+library(nortest)
+library(car)
+library(EnvStats)
+
+theme_dynamic <- function() {
+  theme_minimal(base_size = 12) +
+    theme(
+      plot.title = element_text(color = "gray50"),
+      plot.subtitle = element_text(color = "gray50"),
+      axis.title = element_text(color = "gray50"),
+      axis.text = element_text(color = "gray50"),
+      axis.text.x = element_text(color = "gray50"),
+      strip.text = element_text(color = "gray50"),
+      legend.title = element_text(color = "gray50"),
+      legend.text = element_text(color = "gray50"),
+      plot.background = element_rect(fill = "transparent", color = NA),
+      panel.background = element_rect(fill = "transparent", color = NA),
+      legend.background = element_rect(fill = "transparent", color = NA),
+      panel.grid.major = element_blank(),
+      panel.grid.minor = element_line(color = "gray50")
+    )
+}
+
+tytul_wykresu <- function() {
+  theme(plot.title = element_text(size = 14, face = "bold", hjust = 0.5),
+        plot.subtitle = element_text(hjust = 0.5))
+}
+
+tabela <- function(df, podpis = NULL, cyfry = 2, wysokosc = NULL, ...) {
+  wynik <- kbl(df,
+               format = "html",
+               digits = cyfry,
+               align = "c",
+               escape = FALSE,
+               caption = if (!is.null(podpis)) paste0("<div style='text-align:center;'>", podpis, "</div>"),
+               ...) %>%
+    kable_styling(full_width = TRUE, position = "center") %>%
+    row_spec(0, bold = TRUE, color = "white", background = "black")
+  if (nrow(df) > 0) {
+    wynik <- row_spec(wynik, seq_len(nrow(df)), color = "var(--text-color)", background = "var(--background-color)")
+  }
+  if (!is.null(wysokosc)) {
+    wynik <- scroll_box(wynik, width = "100%", height = wysokosc)
+  }
+  wynik
+}
+
+liczba <- function(x, cyfry = 2) {
+  format(round(x, cyfry), decimal.mark = ",", nsmall = cyfry)
+}
+
+format_p <- function(p) {
+  if (p < 0.001) "p < 0,001" else paste0("p = ", liczba(p, 3))
+}
+
+wymien <- function(x) {
+  if (length(x) == 1) return(as.character(x))
+  paste(paste(head(x, -1), collapse = ", "), "i", tail(x, 1))
+}
+
+kolory <- c("#5fa8d3", "#e6a23c", "#b2182b", "#59a14f", "#9467bd", "#8c564b", "#17becf", "#7f7f7f", "#bcbd22")
+```
+
+# Wstęp
+
+Projekt składa się z trzech części, które ilustrują podstawowe zagadnienia rachunku prawdopodobieństwa i statystyki matematycznej:
+
+1. **Rozkład średniej z próby.** Symulacyjne sprawdzenie, jak szybko rozkład średnich z prób pochodzących z rozkładu logarytmiczno-normalnego zbliża się do rozkładu normalnego (centralne twierdzenie graniczne) w zależności od liczebności prób i parametru $\sigma$.
+2. **Analiza stóp zwrotu.** Analiza tygodniowych logarytmicznych stóp zwrotu dwóch spółek z indeksu mWIG40: sprawdzenie ich normalności oraz porównanie wartości oczekiwanych, wariancji i odsetka wzrostów.
+3. **Estymatory największej wiarygodności.** Symulacyjne zbadanie obciążenia, rozrzutu i rozkładu estymatorów parametrów rozkładu beta w zależności od wartości parametrów i liczebności próby.
+
+We wszystkich częściach przyjęto poziom istotności $\alpha = 0{,}05$, a w symulacjach ustalono ziarno generatora liczb losowych, dzięki czemu wyniki są powtarzalne. Kurtoza podawana jest w całym projekcie jako kurtoza nadwyżkowa, czyli taka, która dla rozkładu normalnego wynosi 0.
+
+# Część 1. Rozkład średniej z próby
+
+## Opis badania
+
+Celem tej części jest sprawdzenie wpływu liczebności prób losowych oraz parametru $\sigma$ rozkładu logarytmiczno-normalnego na rozkład średnich arytmetycznych z tych prób.
+
+W pierwszym wariancie losujemy dane z rozkładu logarytmiczno-normalnego o parametrach $\mu = 0$ oraz $\sigma \in \{\tfrac{1}{8}, 1, 10\}$, dla liczebności prób $k \in \{5, 10, 20, 30, 50, 100, 200, 500, 1000\}$. Dla każdej kombinacji parametrów wyznaczamy 300 średnich arytmetycznych i badamy ich rozkład: porównujemy średnią, odchylenie standardowe, skośność i kurtozę z wartościami teoretycznymi, przedstawiamy średnie na histogramach i sprawdzamy ich normalność testem Shapiro-Wilka. W drugim wariancie postępujemy tak samo z danymi podniesionymi do kwadratu.
+
+```{r}
+sigmy <- c(1/8, 1, 10)
+liczebnosci <- c(5, 10, 20, 30, 50, 100, 200, 500, 1000)
+liczba_powtorzen <- 300
+etykiety_sigm <- c("1/8", "1", "10")
+```
+
+## Rozkład logarytmiczno-normalny
+
+Zmienna losowa $X$ ma rozkład logarytmiczno-normalny z parametrami $\mu$ i $\sigma$, jeżeli $\ln X$ ma rozkład normalny $N(\mu, \sigma)$. Jego podstawowe charakterystyki to:
+
+```{r, echo=FALSE}
+tibble(
+  Charakterystyka = c("Wartość oczekiwana", "Odchylenie standardowe", "Skośność", "Kurtoza nadwyżkowa"),
+  Wzór = c(
+    "<math display='inline'><mrow><mi>E</mi><mi>X</mi><mo>=</mo><msup><mi>e</mi><mrow><mi>μ</mi><mo>+</mo><msup><mi>σ</mi><mn>2</mn></msup><mo>/</mo><mn>2</mn></mrow></msup></mrow></math>",
+    "<math display='inline'><mrow><mi>D</mi><mi>X</mi><mo>=</mo><msqrt><mrow><mo>(</mo><msup><mi>e</mi><msup><mi>σ</mi><mn>2</mn></msup></msup><mo>−</mo><mn>1</mn><mo>)</mo><msup><mi>e</mi><mrow><mn>2</mn><mi>μ</mi><mo>+</mo><msup><mi>σ</mi><mn>2</mn></msup></mrow></msup></mrow></msqrt></mrow></math>",
+    "<math display='inline'><mrow><mo>(</mo><msup><mi>e</mi><msup><mi>σ</mi><mn>2</mn></msup></msup><mo>+</mo><mn>2</mn><mo>)</mo><msqrt><mrow><msup><mi>e</mi><msup><mi>σ</mi><mn>2</mn></msup></msup><mo>−</mo><mn>1</mn></mrow></msqrt></mrow></math>",
+    "<math display='inline'><mrow><msup><mi>e</mi><mrow><mn>4</mn><msup><mi>σ</mi><mn>2</mn></msup></mrow></msup><mo>+</mo><mn>2</mn><msup><mi>e</mi><mrow><mn>3</mn><msup><mi>σ</mi><mn>2</mn></msup></mrow></msup><mo>+</mo><mn>3</mn><msup><mi>e</mi><mrow><mn>2</mn><msup><mi>σ</mi><mn>2</mn></msup></mrow></msup><mo>−</mo><mn>6</mn></mrow></math>"
+  )
+) %>%
+  tabela(podpis = "Charakterystyki rozkładu logarytmiczno-normalnego")
+```
+
+Skośność i kurtoza nie zależą od parametru $\mu$, a wszystkie charakterystyki bardzo szybko rosną wraz z $\sigma$. Dla dużych wartości $\sigma$ przekraczają one zakres liczb, które da się zapisać w komputerze, dlatego obliczamy je na logarytmach i podajemy w postaci wykładniczej.
+
+```{r}
+log_expm1 <- function(x) ifelse(x > 30, x + log1p(-exp(-x)), log(expm1(x)))
+
+teoria_log10 <- function(sigma, mu = 0) {
+  s2 <- sigma^2
+  c(srednia = mu + s2 / 2,
+    odchylenie = mu + 0.5 * (log_expm1(s2) + s2),
+    skosnosc = s2 + log1p(2 * exp(-s2)) + 0.5 * log_expm1(s2),
+    kurtoza = 4 * s2 + log1p(2 * exp(-s2) + 3 * exp(-2 * s2) - 6 * exp(-4 * s2))) / log(10)
+}
+
+format_log10 <- function(l10) {
+  if (is.na(l10)) return("–")
+  if (l10 < 5 && l10 > -3) return(format(signif(10^l10, 4), decimal.mark = ",", scientific = FALSE))
+  wykladnik <- floor(l10)
+  paste0(format(round(10^(l10 - wykladnik), 2), decimal.mark = ",", nsmall = 2), " · 10<sup>", wykladnik, "</sup>")
+}
+
+format_wartosc <- function(x) {
+  if (is.na(x)) return("–")
+  if (x == 0) return("0")
+  znak <- if (x < 0) "−" else ""
+  paste0(znak, format_log10(log10(abs(x))))
+}
+
+tabela_teorii <- function(sigmy, etykiety) {
+  wartosci <- sapply(sigmy, teoria_log10)
+  data.frame(
+    Charakterystyka = c("Wartość oczekiwana", "Odchylenie standardowe", "Skośność", "Kurtoza nadwyżkowa"),
+    matrix(sapply(wartosci, format_log10), nrow = 4),
+    check.names = FALSE
+  ) %>%
+    setNames(c("Charakterystyka", paste("σ =", etykiety)))
+}
+
+tabela_teorii(sigmy, etykiety_sigm) %>%
+  tabela(podpis = "Wartości charakterystyk dla μ = 0 i rozważanych wartości σ")
+```
+
+Dla $\sigma = \tfrac{1}{8}$ rozkład jest prawie symetryczny i bardzo podobny do normalnego. Dla $\sigma = 1$ jest już wyraźnie prawostronnie skośny. Dla $\sigma = 10$ wartość oczekiwana wynosi około $5 \cdot 10^{21}$, choć mediana rozkładu jest równa $e^{\mu} = 1$. Oznacza to, że wartość oczekiwaną tworzą niezwykle rzadkie, ale ogromne obserwacje. Dobrze widać to na wykresie gęstości.
+
+```{r, fig.width=9, fig.height=5}
+siatka_x <- seq(0.005, 3, length.out = 1000)
+
+gestosci <- function(sigmy, etykiety) {
+  bind_rows(lapply(seq_along(sigmy), function(i) {
+    data.frame(x = siatka_x, gestosc = dlnorm(siatka_x, 0, sigmy[i]), sigma = paste("σ =", etykiety[i]))
+  })) %>%
+    mutate(sigma = factor(sigma, levels = paste("σ =", etykiety)))
+}
+
+ggplot(gestosci(sigmy, etykiety_sigm), aes(x = x, y = gestosc, color = sigma)) +
+  geom_line(linewidth = 1) +
+  coord_cartesian(ylim = c(0, 3.5)) +
+  scale_color_manual(values = kolory) +
+  labs(title = "Gęstość rozkładu logarytmiczno-normalnego (μ = 0)", x = "x", y = "Gęstość", color = NULL) +
+  theme_dynamic() +
+  tytul_wykresu() +
+  theme(legend.position = "bottom")
+```
+
+Dla $\sigma = 10$ prawie cała masa prawdopodobieństwa skupia się tuż przy zerze lub jest rozłożona na ogromnym przedziale wartości, więc na przedziale $(0, 3]$ gęstość jest niemal płaska i bliska zeru.
+
+## Rozkład średniej z próby
+
+Jeżeli $\bar{X}_k$ jest średnią z $k$ niezależnych obserwacji o wartości oczekiwanej $EX$, odchyleniu standardowym $DX$, skośności $\gamma_1$ i kurtozie nadwyżkowej $\gamma_2$, to:
+$$
+E\bar{X}_k = EX, \qquad D\bar{X}_k = \frac{DX}{\sqrt{k}}, \qquad \gamma_1(\bar{X}_k) = \frac{\gamma_1}{\sqrt{k}}, \qquad \gamma_2(\bar{X}_k) = \frac{\gamma_2}{k}.
+$$
+Skośność i kurtoza średniej maleją więc do zera wraz ze wzrostem $k$, co jest istotą centralnego twierdzenia granicznego. Tempo tej zbieżności zależy jednak od tego, jak duże są $\gamma_1$ i $\gamma_2$ rozkładu wyjściowego. Te wzory posłużą nam jako punkt odniesienia dla wyników symulacji.
+
+```{r}
+symuluj_srednie <- function(wariant) {
+  wyniki <- data.frame()
+  for (i in seq_along(sigmy)) {
+    set.seed(100 * wariant + i)
+    for (k in liczebnosci) {
+      srednie <- replicate(liczba_powtorzen, mean(rlnorm(k, 0, sigmy[i])^wariant))
+      wyniki <- rbind(wyniki, data.frame(sigma = sigmy[i], k = k, srednia = srednie))
+    }
+  }
+  wyniki
+}
+
+statystyki_srednich <- function(wyniki, sigma_teoretyczna) {
+  teoria <- teoria_log10(sigma_teoretyczna)
+  wyniki %>%
+    group_by(k) %>%
+    summarise(srednia = mean(srednia_wartosc),
+              odchylenie = sd(srednia_wartosc),
+              skosnosc = moments::skewness(srednia_wartosc),
+              kurtoza = moments::kurtosis(srednia_wartosc) - 3,
+              mediana = median(srednia_wartosc),
+              p = shapiro.test(srednia_wartosc)$p.value,
+              .groups = "drop") %>%
+    mutate(srednia_teoria = teoria[["srednia"]],
+           odchylenie_teoria = teoria[["odchylenie"]] - 0.5 * log10(k),
+           skosnosc_teoria = teoria[["skosnosc"]] - 0.5 * log10(k),
+           kurtoza_teoria = teoria[["kurtoza"]] - log10(k))
+}
+
+tabela_srednich <- function(statystyki, podpis) {
+  statystyki %>%
+    rowwise() %>%
+    transmute(k,
+              `Średnia` = format_wartosc(srednia), `Średnia (teoria)` = format_log10(srednia_teoria),
+              `Odch. std.` = format_wartosc(odchylenie), `Odch. std. (teoria)` = format_log10(odchylenie_teoria),
+              `Skośność` = format_wartosc(skosnosc), `Skośność (teoria)` = format_log10(skosnosc_teoria),
+              `Kurtoza` = format_wartosc(kurtoza), `Kurtoza (teoria)` = format_log10(kurtoza_teoria),
+              `p (Shapiro-Wilk)` = if (p < 0.001) "< 0,001" else liczba(p, 3)) %>%
+    ungroup() %>%
+    tabela(podpis = podpis,
+           col.names = c("k", rep(c("Symulacja", "Teoria"), 4), "p (S-W)")) %>%
+    add_header_above(c(" " = 1, "Średnia" = 2, "Odchylenie standardowe" = 2, "Skośność" = 2,
+                       "Kurtoza nadwyżkowa" = 2, " " = 1))
+}
+
+histogramy <- function(wyniki, tytul, os_x, logarytm = FALSE) {
+  wyniki %>%
+    mutate(wartosc = if (logarytm) log10(srednia_wartosc) else srednia_wartosc) %>%
+    ggplot(aes(x = wartosc)) +
+    geom_histogram(bins = 25, fill = "lightblue", color = "white") +
+    facet_wrap(~ k, scales = "free", labeller = as_labeller(function(v) paste("k =", v))) +
+    labs(title = tytul, subtitle = "Każdy panel ma własną skalę osi", x = os_x, y = "Liczebność") +
+    theme_dynamic() +
+    tytul_wykresu() +
+    theme(axis.text.x = element_text(angle = 30, hjust = 1))
+}
+
+odrzucenia_sw <- function(statystyki) statystyki$k[statystyki$p < 0.05]
+```
+
+## Wariant 1: dane z rozkładu logarytmiczno-normalnego
+
+```{r}
+srednie_1 <- symuluj_srednie(1) %>% rename(srednia_wartosc = srednia)
+
+statystyki_1 <- lapply(sigmy, function(s) statystyki_srednich(filter(srednie_1, sigma == s), s))
+names(statystyki_1) <- etykiety_sigm
+```
+
+### σ = 1/8
+
+```{r}
+tabela_srednich(statystyki_1[["1/8"]], "Rozkład średnich dla σ = 1/8")
+```
+
+```{r, fig.width=10, fig.height=7}
+histogramy(filter(srednie_1, sigma == 1/8), "Rozkład średnich dla σ = 1/8", "Średnia z próby")
+```
+
+Rozkład wyjściowy jest prawie symetryczny (skośność `r liczba(10^teoria_log10(1/8)[["skosnosc"]])`), dlatego już dla najmniejszych prób rozkład średnich jest bardzo bliski normalnemu. Test Shapiro-Wilka nie odrzuca normalności dla żadnej liczebności próby (najmniejsza wartość p wynosi `r liczba(min(statystyki_1[["1/8"]]$p), 3)`). Średnia z 300 średnich praktycznie pokrywa się z wartością oczekiwaną, a odchylenie standardowe maleje zgodnie ze wzorem $DX / \sqrt{k}$ – z `r liczba(statystyki_1[["1/8"]]$odchylenie[1], 4)` dla $k = 5$ do `r liczba(statystyki_1[["1/8"]]$odchylenie[9], 4)` dla $k = 1000$. Wraz ze wzrostem liczby danych histogramy zachowują ten sam, symetryczny kształt i coraz bardziej się zwężają wokół wartości oczekiwanej. Teoretyczna skośność i kurtoza średnich są tak bliskie zeru, że ich empiryczne odpowiedniki z 300 średnich wahają się wokół zera wyłącznie losowo.
+
+### σ = 1
+
+```{r}
+tabela_srednich(statystyki_1[["1"]], "Rozkład średnich dla σ = 1")
+```
+
+```{r, fig.width=10, fig.height=7}
+histogramy(filter(srednie_1, sigma == 1), "Rozkład średnich dla σ = 1", "Średnia z próby")
+```
+
+Tutaj rozkład wyjściowy jest wyraźnie prawostronnie skośny (skośność `r liczba(10^teoria_log10(1)[["skosnosc"]])`), więc widać, jak działa centralne twierdzenie graniczne. Dla małych prób histogramy mają długi prawy ogon. Wraz ze wzrostem $k$ ogon się skraca, a rozkład staje się coraz bardziej symetryczny: skośność średnich spada z `r liczba(statystyki_1[["1"]]$skosnosc[1])` dla $k = 5$ do `r liczba(statystyki_1[["1"]]$skosnosc[9])` dla $k = 1000$, zgodnie z teoretycznym tempem $\gamma_1 / \sqrt{k}$. Średnia średnich jest w każdym przypadku bliska wartości oczekiwanej `r liczba(10^teoria_log10(1)[["srednia"]], 3)`, a mediana średnich, która dla małych prób jest wyraźnie od niej niższa (`r liczba(statystyki_1[["1"]]$mediana[1], 3)` dla $k = 5$), stopniowo się do niej zbliża.
+
+Test Shapiro-Wilka odrzuca normalność dla $k \in \{`r paste(odrzucenia_sw(statystyki_1[["1"]]), collapse = ", ")`\}$. Rozkład średnich jest więc wyraźnie nienormalny aż do około 100 obserwacji w próbie. Odrzucenie przy $k = 500$ pokazuje, że nawet wtedy niewielka skośność (teoretycznie `r liczba(10^statystyki_1[["1"]]$skosnosc_teoria[8])`) może zostać wykryta. Empiryczna kurtoza dla małych prób jest wyraźnie niższa od teoretycznej, ponieważ wartość teoretyczną tworzą rzadkie, bardzo duże obserwacje, które w 300 próbach pojawiają się rzadko.
+
+### σ = 10
+
+```{r}
+tabela_srednich(statystyki_1[["10"]], "Rozkład średnich dla σ = 10")
+
+maksymalna_skosnosc <- (liczba_powtorzen - 2) / sqrt(liczba_powtorzen - 1)
+```
+
+W tym przypadku wyniki symulacji w ogóle nie przypominają wartości teoretycznych. Średnia z 300 średnich jest o wiele rzędów wielkości mniejsza od wartości oczekiwanej, a skośność próby 300 średnich wynosi niemal dokładnie `r liczba(maksymalna_skosnosc)`. Jest to największa skośność, jaką w ogóle może mieć próba licząca 300 obserwacji, osiągana wtedy, gdy jedna obserwacja jest nieporównywalnie większa od pozostałych. Zwykłe histogramy średnich składałyby się więc z jednego słupka przy zerze i jednej odległej obserwacji, dlatego przedstawiamy logarytmy dziesiętne średnich.
+
+```{r, fig.width=10, fig.height=7}
+histogramy(filter(srednie_1, sigma == 10), "Rozkład logarytmów średnich dla σ = 10", "log10(średnia z próby)", logarytm = TRUE)
+
+logarytmy_1 <- filter(srednie_1, sigma == 10) %>%
+  group_by(k) %>%
+  summarise(srednia_log = mean(log10(srednia_wartosc)), sd_log = sd(log10(srednia_wartosc)), .groups = "drop")
+```
+
+Rozkład logarytmów średnich jest znacznie czytelniejszy. Wraz ze wzrostem $k$ przesuwa się w prawo – przeciętny rząd wielkości średniej rośnie z `r liczba(logarytmy_1$srednia_log[1], 1)` dla $k = 5$ do `r liczba(logarytmy_1$srednia_log[9], 1)` dla $k = 1000$ – i nieco się zwęża (odchylenie standardowe logarytmów spada z `r liczba(logarytmy_1$sd_log[1])` do `r liczba(logarytmy_1$sd_log[9])`). Dzieje się tak, ponieważ średnia z próby jest praktycznie równa największej obserwacji podzielonej przez $k$, a największa obserwacja rośnie wraz z liczebnością próby. Średnia z próby nie zbliża się więc do wartości oczekiwanej, tylko powoli „dogania” ją od dołu. Centralne twierdzenie graniczne formalnie nadal obowiązuje, ale dla $\sigma = 10$ do jego zadziałania potrzebne byłyby próby liczące rzędu $e^{\sigma^2} \approx 10^{43}$ obserwacji. Test Shapiro-Wilka odrzuca normalność dla każdej rozważanej liczebności.
+
+### Podsumowanie wariantu 1
+
+```{r, fig.width=9, fig.height=5}
+bind_rows(lapply(etykiety_sigm[1:2], function(e) mutate(statystyki_1[[e]], sigma = paste("σ =", e)))) %>%
+  ggplot(aes(x = k, y = skosnosc, color = sigma)) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "gray50") +
+  geom_line(linewidth = 1) +
+  geom_point(size = 2) +
+  geom_line(aes(y = 10^skosnosc_teoria), linetype = "dotted", linewidth = 0.8) +
+  scale_x_log10(breaks = liczebnosci) +
+  scale_color_manual(values = kolory) +
+  labs(title = "Skośność rozkładu średnich w zależności od k",
+       subtitle = "Linie ciągłe – symulacja, linie kropkowane – teoria",
+       x = "Liczebność próby k (skala logarytmiczna)", y = "Skośność", color = NULL) +
+  theme_dynamic() +
+  tytul_wykresu() +
+  theme(legend.position = "bottom")
+```
+
+Wraz ze wzrostem liczby danych, na podstawie których liczone są średnie, rozkład średnich:
+
+- skupia się wokół wartości oczekiwanej rozkładu wyjściowego, a jego odchylenie standardowe maleje proporcjonalnie do $1/\sqrt{k}$,
+- staje się coraz bardziej symetryczny i coraz bardziej podobny do normalnego.
+
+Tempo tej zbieżności zależy jednak od $\sigma$. Dla $\sigma = \tfrac{1}{8}$ średnie są normalne już przy 5 obserwacjach, dla $\sigma = 1$ potrzeba ich kilkuset, a dla $\sigma = 10$ zbieżności w praktyce nie da się zaobserwować. Im bardziej skośny i gruboogonowy jest rozkład wyjściowy, tym większych prób wymaga stosowanie przybliżenia normalnego dla średniej.
+
+## Wariant 2: kwadraty danych z rozkładu logarytmiczno-normalnego
+
+Jeżeli $X$ ma rozkład logarytmiczno-normalny z parametrami $\mu$ i $\sigma$, to $\ln X^2 = 2 \ln X$ ma rozkład $N(2\mu, 2\sigma)$. Kwadrat zmiennej o rozkładzie logarytmiczno-normalnym ma więc również rozkład logarytmiczno-normalny, ale z parametrami $2\mu$ i $2\sigma$. Wartości teoretyczne charakterystyk możemy zatem wyznaczyć dokładnie z tych samych wzorów, podstawiając $\sigma' = 2\sigma$.
+
+```{r}
+sigmy_kwadratow <- 2 * sigmy
+etykiety_kwadratow <- c("1/4", "2", "20")
+
+tabela_teorii(sigmy_kwadratow, paste0(etykiety_kwadratow, " (σ = ", etykiety_sigm, ")")) %>%
+  setNames(c("Charakterystyka", paste0("σ' = ", etykiety_kwadratow, " (σ = ", etykiety_sigm, ")"))) %>%
+  tabela(podpis = "Wartości charakterystyk rozkładu kwadratów danych")
+```
+
+Podniesienie do kwadratu bardzo silnie zwiększa asymetrię. Dla $\sigma = 1$ skośność rośnie z około 6 do ponad 400, a kurtoza z około 111 do ponad 9 milionów. Dla $\sigma = 10$ wartości są tak duże, że kurtozy, rzędu $10^{694}$, nie da się nawet zapisać w zwykłej arytmetyce zmiennoprzecinkowej komputera. Gęstość kwadratów danych jest gęstością rozkładu logarytmiczno-normalnego z parametrem $2\sigma$ (nie jest to kwadrat gęstości wyjściowej).
+
+```{r, fig.width=9, fig.height=5}
+ggplot(gestosci(sigmy_kwadratow, paste0(etykiety_kwadratow, " (σ = ", etykiety_sigm, ")")) %>%
+         mutate(sigma = sub("σ =", "σ' =", sigma)),
+       aes(x = x, y = gestosc, color = sigma)) +
+  geom_line(linewidth = 1) +
+  coord_cartesian(ylim = c(0, 2)) +
+  scale_color_manual(values = kolory) +
+  labs(title = "Gęstość rozkładu kwadratów danych", x = "x", y = "Gęstość", color = NULL) +
+  theme_dynamic() +
+  tytul_wykresu() +
+  theme(legend.position = "bottom")
+```
+
+```{r}
+srednie_2 <- symuluj_srednie(2) %>% rename(srednia_wartosc = srednia)
+
+statystyki_2 <- lapply(seq_along(sigmy), function(i) statystyki_srednich(filter(srednie_2, sigma == sigmy[i]), sigmy_kwadratow[i]))
+names(statystyki_2) <- etykiety_sigm
+```
+
+### σ = 1/8 (σ' = 1/4)
+
+```{r}
+tabela_srednich(statystyki_2[["1/8"]], "Rozkład średnich kwadratów dla σ = 1/8")
+```
+
+```{r, fig.width=10, fig.height=7}
+histogramy(filter(srednie_2, sigma == 1/8), "Rozkład średnich kwadratów dla σ = 1/8", "Średnia z próby")
+```
+
+Kwadraty danych są nadal mało skośne (skośność `r liczba(10^teoria_log10(1/4)[["skosnosc"]])`), więc rozkład średnich zachowuje się podobnie jak w wariancie 1. Średnia średnich odpowiada wartości oczekiwanej `r liczba(10^teoria_log10(1/4)[["srednia"]], 3)`, a odchylenie standardowe maleje zgodnie z teorią, choć jest około dwa razy większe niż w wariancie 1. Test Shapiro-Wilka odrzuca normalność tylko dla $k \in \{`r paste(odrzucenia_sw(statystyki_2[["1/8"]]), collapse = ", ")`\}$, a dla pozostałych liczebności rozkład średnich nie różni się istotnie od normalnego. Wraz ze wzrostem liczby danych histogramy stają się węższe, a ich kształt coraz bardziej symetryczny.
+
+### σ = 1 (σ' = 2)
+
+```{r}
+tabela_srednich(statystyki_2[["1"]], "Rozkład średnich kwadratów dla σ = 1")
+```
+
+```{r, fig.width=10, fig.height=7}
+histogramy(filter(srednie_2, sigma == 1), "Rozkład średnich kwadratów dla σ = 1", "Średnia z próby")
+```
+
+W tym przypadku różnica w porównaniu z wariantem 1 jest bardzo wyraźna. Mimo że średnia średnich nadal oscyluje wokół wartości oczekiwanej `r liczba(10^teoria_log10(2)[["srednia"]], 2)`, rozkład średnich pozostaje silnie prawostronnie skośny nawet dla $k = 1000$ (skośność `r liczba(statystyki_2[["1"]]$skosnosc[9])`), a test Shapiro-Wilka odrzuca normalność dla wszystkich rozważanych liczebności. Empiryczne odchylenie standardowe, skośność i kurtoza są w większości przypadków niższe od teoretycznych. Wartości teoretyczne tworzą bowiem skrajnie rzadkie obserwacje, które w 300 próbach praktycznie się nie pojawiają, przez co zachowanie średnich jest dodatkowo bardzo niestabilne – kolejne liczebności nie dają monotonicznego spadku odchylenia standardowego. Mediana średnich (`r liczba(statystyki_2[["1"]]$mediana[1])` dla $k = 5$, `r liczba(statystyki_2[["1"]]$mediana[9])` dla $k = 1000$) wyraźnie rośnie w stronę wartości oczekiwanej, co pokazuje, że typowa średnia z małej próby zaniża wartość oczekiwaną.
+
+### σ = 10 (σ' = 20)
+
+```{r}
+tabela_srednich(statystyki_2[["10"]], "Rozkład średnich kwadratów dla σ = 10")
+```
+
+```{r, fig.width=10, fig.height=7}
+histogramy(filter(srednie_2, sigma == 10), "Rozkład logarytmów średnich kwadratów dla σ = 10", "log10(średnia z próby)", logarytm = TRUE)
+
+logarytmy_2 <- filter(srednie_2, sigma == 10) %>%
+  group_by(k) %>%
+  summarise(srednia_log = mean(log10(srednia_wartosc)), sd_log = sd(log10(srednia_wartosc)), .groups = "drop")
+```
+
+Sytuacja jest analogiczna do przypadku $\sigma = 10$ w wariancie 1, ale jeszcze bardziej skrajna. Wartość oczekiwana wynosi około $7 \cdot 10^{86}$, a średnie z prób są od niej mniejsze o kilkadziesiąt rzędów wielkości. Każda próba 300 średnich ponownie ma skośność bliską maksymalnej możliwej, więc o jej wyniku decyduje jedna obserwacja. Rozkład logarytmów średnich przesuwa się w prawo wraz ze wzrostem $k$ (z `r liczba(logarytmy_2$srednia_log[1], 1)` do `r liczba(logarytmy_2$srednia_log[9], 1)` rzędów wielkości) i jest dwa razy szerszy niż w wariancie 1, ponieważ logarytm kwadratu to podwojony logarytm danych.
+
+### Podsumowanie wariantu 2
+
+Podniesienie danych do kwadratu zachowuje wszystkie trendy z wariantu 1: wraz ze wzrostem liczby danych rozkład średnich zwęża się wokół wartości oczekiwanej i staje się bardziej symetryczny. Ponieważ kwadrat zmiennej logarytmiczno-normalnej ma parametr $2\sigma$, a charakterystyki rosną wykładniczo z $\sigma^2$, zbieżność do rozkładu normalnego jest jednak znacznie wolniejsza. Dla $\sigma = \tfrac{1}{8}$ różnica jest niewielka, ale już dla $\sigma = 1$ nawet 1000 obserwacji nie wystarcza, by rozkład średnich był normalny. Centralne twierdzenie graniczne gwarantuje zbieżność, ale nie mówi, jak dużej próby potrzeba – dla rozkładów o bardzo grubych ogonach może to być liczba nieosiągalna w praktyce.
+
+# Część 2. Analiza stóp zwrotu spółek z indeksu mWIG40
+
+## Opis badania
+
+W drugiej części projektu analizujemy stopy zwrotu dwóch spółek z indeksu mWIG40: 11 bit studios SA oraz Comarch SA. Dane to tygodniowe notowania z lat 2022–2023 pobrane z serwisu [Stooq](https://stooq.pl). Dla obu spółek wyznaczamy statystyki opisowe stóp zwrotu, sprawdzamy ich zgodność z rozkładem normalnym oraz porównujemy wartości oczekiwane, wariancje i odsetki tygodni ze wzrostem kursu. W drugim wariancie powtarzamy całą analizę dla $\tfrac{1}{3}$ danych, czyli dla 35 najnowszych tygodni.
+
+## Przygotowanie danych
+
+Pliki zawierają również notowania z początku 2024 roku, które pomijamy. Pierwszy rekord, z 2 stycznia 2022 roku, dotyczy ostatniego tygodnia 2021 roku i służy jako cena bazowa dla pierwszej stopy zwrotu. Do analizy potrzebne są tylko ceny zamknięcia (`Zamkniecie`), na podstawie których wyznaczamy logarytmiczne stopy zwrotu:
+$$
+r_i = \ln \frac{P_i}{P_{i-1}} = \ln P_i - \ln P_{i-1},
+$$
+gdzie $P_i$ to cena zamknięcia w $i$-tym tygodniu.
+
+```{r}
+wczytaj_notowania <- function(plik) {
+  read.csv(file.path("data", plik)) %>%
+    mutate(Data = as.Date(Data)) %>%
+    filter(Data < as.Date("2024-01-01"))
+}
+
+notowania_11b <- wczytaj_notowania("11b_w.csv")
+notowania_cmr <- wczytaj_notowania("cmr_w.csv")
+stopifnot(identical(notowania_11b$Data, notowania_cmr$Data))
+
+stopy <- data.frame(
+  Data = notowania_11b$Data[-1],
+  `11 bit studios` = diff(log(notowania_11b$Zamkniecie)),
+  `Comarch` = diff(log(notowania_cmr$Zamkniecie)),
+  check.names = FALSE
+)
+
+spolki <- c("11 bit studios", "Comarch")
+```
+
+Obie spółki mają notowania z tych samych `r nrow(notowania_11b)` tygodni, co daje po `r nrow(stopy)` tygodniowe stopy zwrotu dla każdej z nich.
+
+```{r, fig.width=10, fig.height=4.5}
+bind_rows(mutate(notowania_11b, Spolka = "11 bit studios"), mutate(notowania_cmr, Spolka = "Comarch")) %>%
+  ggplot(aes(x = Data, y = Zamkniecie, color = Spolka)) +
+  geom_line(linewidth = 0.9) +
+  facet_wrap(~ Spolka, scales = "free_y") +
+  scale_color_manual(values = kolory, guide = "none") +
+  labs(title = "Tygodniowe ceny zamknięcia", x = "Data", y = "Cena (PLN)") +
+  theme_dynamic() +
+  tytul_wykresu()
+```
+
+```{r}
+statystyki_opisowe <- function(dane) {
+  bind_rows(lapply(spolki, function(s) {
+    x <- dane[[s]]
+    tibble(Spółka = s, `Liczba obserwacji` = length(x), Średnia = mean(x), `Odch. std.` = sd(x),
+           Mediana = median(x), Min. = min(x), Maks. = max(x),
+           Skośność = moments::skewness(x), `Kurtoza nadwyżkowa` = moments::kurtosis(x) - 3)
+  }))
+}
+
+wykres_rozkladu <- function(dane, tytul) {
+  dlugie <- pivot_longer(dane, all_of(spolki), names_to = "Spolka", values_to = "Stopa")
+  krzywe <- dlugie %>%
+    group_by(Spolka) %>%
+    reframe(x = seq(min(Stopa), max(Stopa), length.out = 200), y = dnorm(x, mean(Stopa), sd(Stopa)))
+  ggplot(dlugie, aes(x = Stopa)) +
+    geom_histogram(aes(y = after_stat(density)), bins = 15, fill = "lightblue", color = "white") +
+    geom_line(data = krzywe, aes(x = x, y = y), color = "#b2182b", linewidth = 0.9) +
+    facet_wrap(~ Spolka, scales = "free") +
+    labs(title = tytul, subtitle = "Czerwona linia – gęstość rozkładu normalnego o tej samej średniej i odchyleniu",
+         x = "Tygodniowa stopa zwrotu", y = "Gęstość") +
+    theme_dynamic() +
+    tytul_wykresu()
+}
+
+wykres_qq <- function(dane) {
+  pivot_longer(dane, all_of(spolki), names_to = "Spolka", values_to = "Stopa") %>%
+    ggplot(aes(sample = Stopa)) +
+    geom_qq_line(color = "#b2182b", linewidth = 0.9) +
+    geom_qq(color = "#5fa8d3", size = 1.8) +
+    facet_wrap(~ Spolka, scales = "free") +
+    labs(title = "Wykresy kwantyl-kwantyl", x = "Kwantyle rozkładu normalnego", y = "Kwantyle z próby") +
+    theme_dynamic() +
+    tytul_wykresu()
+}
+
+testy_normalnosci <- function(dane) {
+  bind_rows(lapply(spolki, function(s) {
+    x <- dane[[s]]
+    tibble(Spółka = s,
+           `p (Shapiro-Wilk)` = shapiro.test(x)$p.value,
+           `p (Lilliefors)` = lillie.test(x)$p.value)
+  }))
+}
+
+decyzja <- function(p) ifelse(p < 0.05, "odrzucamy H<sub>0</sub>", "brak podstaw do odrzucenia H<sub>0</sub>")
+
+porownanie_spolek <- function(dane) {
+  x <- dane[["11 bit studios"]]
+  y <- dane[["Comarch"]]
+  n1 <- length(x)
+  n2 <- length(y)
+
+  z_srednie <- (mean(x) - mean(y)) / sqrt(var(x) / n1 + var(y) / n2)
+  p_srednie <- 2 * pnorm(-abs(z_srednie))
+
+  levene <- leveneTest(Stopa ~ Spolka, data = data.frame(Stopa = c(x, y), Spolka = factor(rep(spolki, c(n1, n2)))))
+
+  wzrosty <- c(sum(x > 0), sum(y > 0))
+  frakcje <- wzrosty / c(n1, n2)
+  frakcja_wspolna <- sum(wzrosty) / (n1 + n2)
+  z_frakcje <- (frakcje[1] - frakcje[2]) / sqrt(frakcja_wspolna * (1 - frakcja_wspolna) * (1 / n1 + 1 / n2))
+
+  list(
+    tabela = tibble(
+      Porównanie = c("Wartości oczekiwane", "Wariancje", "Odsetki tygodni ze wzrostem"),
+      Test = c("test z dla dwóch średnich", "test Levene'a", "test z dla dwóch frakcji"),
+      `Hipoteza zerowa` = c("m<sub>1</sub> = m<sub>2</sub>", "σ<sub>1</sub><sup>2</sup> = σ<sub>2</sub><sup>2</sup>", "p<sub>1</sub> = p<sub>2</sub>"),
+      Statystyka = c(z_srednie, levene$`F value`[1], z_frakcje),
+      `Wartość p` = c(p_srednie, levene$`Pr(>F)`[1], 2 * pnorm(-abs(z_frakcje)))
+    ) %>%
+      mutate(Decyzja = decyzja(`Wartość p`)),
+    p_t = t.test(x, y)$p.value,
+    p_f = var.test(x, y)$p.value,
+    frakcje = frakcje,
+    wzrosty = wzrosty,
+    korelacja = cor(x, y),
+    p_sparowany = t.test(x, y, paired = TRUE)$p.value
+  )
+}
+
+tabela_testow <- function(wynik, podpis) {
+  wynik$tabela %>% tabela(podpis = podpis, cyfry = 3)
+}
+```
+
+## Wariant 1: wszystkie obserwacje
+
+### Statystyki opisowe
+
+```{r}
+opisowe_1 <- statystyki_opisowe(stopy)
+tabela(opisowe_1, podpis = "Statystyki opisowe tygodniowych stóp zwrotu (2022–2023)", cyfry = 4)
+```
+
+```{r, fig.width=10, fig.height=4.5}
+wykres_rozkladu(stopy, "Rozkład tygodniowych stóp zwrotu (2022–2023)")
+```
+
+Średnie tygodniowe stopy zwrotu obu spółek są bliskie zeru (`r liczba(100 * opisowe_1$Średnia[1])`% dla 11 bit studios i `r liczba(100 * opisowe_1$Średnia[2])`% dla Comarchu), co oznacza, że w badanym okresie ceny akcji nie wykazywały wyraźnego trendu. Comarch charakteryzuje się większym rozrzutem stóp zwrotu (odchylenie standardowe `r liczba(100 * opisowe_1$"Odch. std."[2])`% wobec `r liczba(100 * opisowe_1$"Odch. std."[1])`%), dodatnią skośnością (`r liczba(opisowe_1$Skośność[2])`) i wyraźną kurtozą nadwyżkową (`r liczba(opisowe_1$"Kurtoza nadwyżkowa"[2])`), za które odpowiada kilka tygodni z bardzo dużymi wzrostami kursu. Rozkład stóp zwrotu 11 bit studios jest niemal symetryczny, a jego kurtoza jest bliska zeru.
+
+### Zgodność z rozkładem normalnym
+
+Normalność sprawdzamy dwoma testami z hipotezami:
+
+- $H_0$: stopy zwrotu mają rozkład normalny,
+- $H_1$: stopy zwrotu nie mają rozkładu normalnego.
+
+Oprócz testu Shapiro-Wilka stosujemy test Lillieforsa. Jest to wersja testu Kołmogorowa-Smirnowa przeznaczona do sytuacji, w której średnia i odchylenie standardowe rozkładu normalnego są szacowane z tej samej próby. Zwykły test Kołmogorowa-Smirnowa z oszacowanymi parametrami daje zawyżone wartości p i zbyt rzadko odrzuca hipotezę o normalności.
+
+```{r}
+normalnosc_1 <- testy_normalnosci(stopy)
+normalnosc_1 %>%
+  mutate(`Decyzja (S-W)` = decyzja(`p (Shapiro-Wilk)`), `Decyzja (Lilliefors)` = decyzja(`p (Lilliefors)`)) %>%
+  tabela(podpis = "Testy normalności stóp zwrotu (2022–2023)", cyfry = 4)
+```
+
+```{r, fig.width=10, fig.height=4.5}
+wykres_qq(stopy)
+```
+
+Dla 11 bit studios oba testy nie dają podstaw do odrzucenia hipotezy o normalności (`r format_p(normalnosc_1[["p (Shapiro-Wilk)"]][1])` i `r format_p(normalnosc_1[["p (Lilliefors)"]][1])`), a punkty na wykresie kwantyl-kwantyl leżą blisko prostej. Dla Comarchu oba testy odrzucają hipotezę o normalności (`r format_p(normalnosc_1[["p (Shapiro-Wilk)"]][2])` i `r format_p(normalnosc_1[["p (Lilliefors)"]][2])`). Na wykresie kwantyl-kwantyl widać, że odpowiadają za to największe dodatnie stopy zwrotu, które leżą wyraźnie powyżej prostej.
+
+### Porównanie spółek
+
+Ponieważ stopy zwrotu Comarchu nie mają rozkładu normalnego, do porównania wartości oczekiwanych korzystamy z centralnego twierdzenia granicznego. Przy dużej liczbie obserwacji różnica średnich ma w przybliżeniu rozkład normalny, więc stosujemy test z ze statystyką
+$$
+Z = \frac{\bar{x}_1 - \bar{x}_2}{\sqrt{\dfrac{s_1^2}{n_1} + \dfrac{s_2^2}{n_2}}}.
+$$
+Do porównania wariancji używamy testu Levene'a, który w przeciwieństwie do testu F jest odporny na odstępstwa od normalności. Odsetki tygodni ze wzrostem kursu (dodatnią stopą zwrotu) porównujemy testem z dla dwóch frakcji, w którym hipoteza zerowa zakłada, że odsetki te są równe.
+
+```{r}
+porownanie_1 <- porownanie_spolek(stopy)
+tabela_testow(porownanie_1, "Porównanie stóp zwrotu obu spółek (2022–2023)")
+```
+
+Żaden z testów nie daje podstaw do odrzucenia hipotezy zerowej:
+
+- **Wartości oczekiwane** tygodniowych stóp zwrotu obu spółek nie różnią się istotnie (`r format_p(porownanie_1$tabela[["Wartość p"]][1])`). Test t Welcha daje praktycznie ten sam wynik (`r format_p(porownanie_1$p_t)`).
+- **Wariancje** nie różnią się istotnie według testu Levene'a (`r format_p(porownanie_1$tabela[["Wartość p"]][2])`). Klasyczny test F wskazałby różnicę (`r format_p(porownanie_1$p_f)`), ale zakłada on normalność obu rozkładów, która dla Comarchu nie jest spełniona, a test ten jest na nią bardzo wrażliwy.
+- **Odsetki tygodni ze wzrostem** wynoszą `r liczba(100 * porownanie_1$frakcje[1], 1)`% dla 11 bit studios i `r liczba(100 * porownanie_1$frakcje[2], 1)`% dla Comarchu i nie różnią się istotnie (`r format_p(porownanie_1$tabela[["Wartość p"]][3])`).
+
+Warto zaznaczyć, że testy dla dwóch prób zakładają ich niezależność, a stopy zwrotu obu spółek pochodzą z tych samych tygodni i są słabo dodatnio skorelowane (współczynnik korelacji `r liczba(porownanie_1$korelacja)`). Test t dla par obserwacji, który uwzględnia tę zależność, prowadzi jednak do tego samego wniosku (`r format_p(porownanie_1$p_sparowany)`).
+
+## Wariant 2: 35 najnowszych obserwacji
+
+W drugim wariancie ograniczamy próby do $\tfrac{1}{3}$ danych, czyli do 35 najnowszych tygodniowych stóp zwrotu (od `r format(tail(stopy$Data, 35)[1], "%d.%m.%Y")` do `r format(tail(stopy$Data, 1), "%d.%m.%Y")`).
+
+```{r}
+stopy_2 <- tail(stopy, 35)
+```
+
+### Statystyki opisowe
+
+```{r}
+opisowe_2 <- statystyki_opisowe(stopy_2)
+tabela(opisowe_2, podpis = "Statystyki opisowe tygodniowych stóp zwrotu (35 najnowszych tygodni)", cyfry = 4)
+```
+
+```{r, fig.width=10, fig.height=4.5}
+wykres_rozkladu(stopy_2, "Rozkład tygodniowych stóp zwrotu (35 najnowszych tygodni)")
+```
+
+W ostatnich 35 tygodniach Comarch notował przeciętnie wzrosty (średnia tygodniowa stopa zwrotu `r liczba(100 * opisowe_2$Średnia[2])`%), a 11 bit studios spadki (`r liczba(100 * opisowe_2$Średnia[1])`%). Odchylenia standardowe obu spółek są bardzo zbliżone, a kurtoza nadwyżkowa Comarchu jest bliska zeru, ponieważ w tym okresie nie wystąpiły tak skrajne tygodnie jak wcześniej.
+
+### Zgodność z rozkładem normalnym
+
+```{r}
+normalnosc_2 <- testy_normalnosci(stopy_2)
+normalnosc_2 %>%
+  mutate(`Decyzja (S-W)` = decyzja(`p (Shapiro-Wilk)`), `Decyzja (Lilliefors)` = decyzja(`p (Lilliefors)`)) %>%
+  tabela(podpis = "Testy normalności stóp zwrotu (35 najnowszych tygodni)", cyfry = 4)
+```
+
+```{r, fig.width=10, fig.height=4.5}
+wykres_qq(stopy_2)
+```
+
+Tym razem dla żadnej ze spółek nie ma podstaw do odrzucenia hipotezy o normalności. Dla 11 bit studios wynik jest zgodny z wariantem 1. Dla Comarchu zmiana wniosku wynika z dwóch przyczyn: w ostatnich 35 tygodniach nie było najbardziej skrajnych wzrostów, a przy mniejszej liczbie obserwacji testy mają mniejszą moc i trudniej im wykryć odstępstwa od normalności.
+
+### Porównanie spółek
+
+```{r}
+porownanie_2 <- porownanie_spolek(stopy_2)
+tabela_testow(porownanie_2, "Porównanie stóp zwrotu obu spółek (35 najnowszych tygodni)")
+```
+
+Również w tym wariancie żaden z testów nie daje podstaw do odrzucenia hipotezy zerowej przy poziomie istotności 0,05. Najbliżej istotności jest różnica wartości oczekiwanych (`r format_p(porownanie_2$tabela[["Wartość p"]][1])`), co odpowiada przeciwnym kierunkom zmian kursów obu spółek w tym okresie. Przy 35 obserwacjach przybliżenie normalne jest mniej dokładne, ale test t Welcha daje bardzo podobny wynik (`r format_p(porownanie_2$p_t)`). Wariancje (`r format_p(porownanie_2$tabela[["Wartość p"]][2])`) oraz odsetki tygodni ze wzrostem (`r porownanie_2$wzrosty[1]` z 35 wobec `r porownanie_2$wzrosty[2]` z 35, `r format_p(porownanie_2$tabela[["Wartość p"]][3])`) również nie różnią się istotnie.
+
+## Wnioski z części 2
+
+- **Normalność.** Tygodniowe stopy zwrotu 11 bit studios można uznać za zgodne z rozkładem normalnym – świadczą o tym oba testy w obu wariantach. Stopy zwrotu Comarchu w całym badanym okresie nie mają rozkładu normalnego: rozkład jest prawostronnie skośny i ma grubsze ogony, co jest typowe dla stóp zwrotu z akcji. W krótszym okresie testy tego nie wykazały, ale wynika to głównie z mniejszej liczby obserwacji, dlatego za rozstrzygający uznajemy wynik z pełnej próby.
+- **Porównanie spółek.** W obu wariantach nie stwierdzono istotnych różnic między spółkami w wartościach oczekiwanych, wariancjach ani odsetkach tygodni ze wzrostem.
+- **Wpływ liczebności próby.** Zmniejszenie próby do 35 obserwacji zmieniło wniosek o normalności stóp zwrotu Comarchu i zbliżyło różnicę średnich do granicy istotności. Pokazuje to, że wnioski z małych prób są mniej stabilne i silniej zależą od wybranego okresu.
+
+# Część 3. Estymatory największej wiarygodności parametrów rozkładu beta
+
+## Opis badania
+
+W tej części badamy estymatory parametrów rozkładu beta wyznaczane metodą największej wiarygodności za pomocą funkcji `ebeta()` z pakietu `EnvStats`. Aby sprawdzić, od czego zależy dokładność estymacji, zmieniamy prawdziwe wartości parametrów rozkładu oraz liczebność prób, na podstawie których wyznaczane są estymatory. Dla każdej kombinacji wyznaczamy 300 par estymatorów, a następnie badamy ich obciążenie, rozrzut, błąd średniokwadratowy i zgodność z rozkładem normalnym.
+
+## Rozkład beta
+
+Rozkład beta jest określony na przedziale $(0, 1)$ i zależy od dwóch parametrów kształtu $\alpha > 0$ i $\beta > 0$. Jego funkcja gęstości to:
+$$
+f(x; \alpha, \beta) = \frac{x^{\alpha - 1}(1 - x)^{\beta - 1}}{B(\alpha, \beta)}, \qquad B(\alpha, \beta) = \int_0^1 u^{\alpha - 1}(1 - u)^{\beta - 1}\, du.
+$$
+Wartość oczekiwana wynosi $\frac{\alpha}{\alpha + \beta}$, więc stosunek parametrów decyduje o położeniu rozkładu, a ich suma o jego koncentracji. W symulacjach rozważamy $\alpha \in \{1, 2, 10\}$ i $\beta \in \{1, 2, 10\}$ oraz liczebności prób $k \in \{5, 10, 20, 50, 100, 500, 1000\}$. Liczebności 10, 20 i 50 wypełniają lukę między bardzo małą próbą a próbami liczącymi setki obserwacji.
+
+```{r, fig.width=10, fig.height=7}
+parametry_beta <- c(1, 2, 10)
+liczebnosci_beta <- c(5, 10, 20, 50, 100, 500, 1000)
+
+siatka_beta <- expand.grid(x = seq(0.001, 0.999, length.out = 500), alfa = parametry_beta, beta = parametry_beta) %>%
+  mutate(gestosc = dbeta(x, alfa, beta),
+         alfa_etykieta = paste("α =", alfa),
+         beta_etykieta = factor(paste("β =", beta), levels = paste("β =", parametry_beta)))
+
+ggplot(siatka_beta, aes(x = x, y = gestosc)) +
+  geom_area(fill = "lightblue", alpha = 0.6) +
+  geom_line(color = "#5fa8d3", linewidth = 0.9) +
+  facet_grid(alfa_etykieta ~ beta_etykieta, scales = "free_y") +
+  labs(title = "Gęstości rozkładu beta dla rozważanych parametrów", x = "x", y = "Gęstość") +
+  theme_dynamic() +
+  tytul_wykresu()
+```
+
+Rozważane parametry obejmują bardzo różne kształty rozkładu. Dla $\alpha = \beta = 1$ jest to rozkład jednostajny, dla $\alpha = \beta$ rozkład jest symetryczny wokół 0,5 i coraz bardziej skoncentrowany przy większych parametrach. Gdy parametry są różne, rozkład jest asymetryczny – np. dla $\alpha = 1, \beta = 10$ większość masy skupia się tuż przy zerze.
+
+## Symulacja
+
+```{r}
+set.seed(3)
+estymatory <- data.frame()
+for (a in parametry_beta) {
+  for (b in parametry_beta) {
+    for (k in liczebnosci_beta) {
+      oceny <- replicate(liczba_powtorzen, ebeta(rbeta(k, a, b), method = "mle")$parameters)
+      estymatory <- rbind(estymatory, data.frame(alfa = a, beta = b, k = k,
+                                                 alfa_daszek = oceny["shape1", ], beta_daszek = oceny["shape2", ]))
+    }
+  }
+}
+
+podsumowanie_beta <- estymatory %>%
+  pivot_longer(c(alfa_daszek, beta_daszek), names_to = "parametr", values_to = "ocena") %>%
+  mutate(prawdziwa = ifelse(parametr == "alfa_daszek", alfa, beta),
+         parametr = ifelse(parametr == "alfa_daszek", "α", "β")) %>%
+  group_by(alfa, beta, k, parametr, prawdziwa) %>%
+  summarise(srednia = mean(ocena),
+            obciazenie = mean(ocena) - first(prawdziwa),
+            odchylenie = sd(ocena),
+            rmse = sqrt(mean((ocena - prawdziwa)^2)),
+            skosnosc = moments::skewness(ocena),
+            p = shapiro.test(ocena)$p.value,
+            .groups = "drop") %>%
+  mutate(obciazenie_wzgledne = obciazenie / prawdziwa,
+         rmse_wzgledny = rmse / prawdziwa,
+         kombinacja = paste0("α = ", alfa, ", β = ", beta))
+```
+
+Jako miary dokładności estymatora $\hat\theta$ parametru $\theta$ stosujemy:
+
+- **obciążenie** $E\hat\theta - \theta$ – czy estymator systematycznie zawyża lub zaniża parametr,
+- **odchylenie standardowe** estymatora – jak bardzo oceny rozrzucone są wokół swojej średniej,
+- **pierwiastek błędu średniokwadratowego** $\text{RMSE} = \sqrt{E(\hat\theta - \theta)^2}$ – łączną miarę błędu, uwzględniającą zarówno obciążenie, jak i rozrzut.
+
+## Wyniki
+
+### Tabela wyników
+
+```{r}
+tabela_beta <- podsumowanie_beta %>%
+  select(alfa, beta, k, parametr, srednia, obciazenie, odchylenie, rmse) %>%
+  pivot_wider(names_from = parametr, values_from = c(srednia, obciazenie, odchylenie, rmse)) %>%
+  arrange(alfa, beta, k) %>%
+  select(alfa, beta, k, srednia_α, obciazenie_α, odchylenie_α, rmse_α, srednia_β, obciazenie_β, odchylenie_β, rmse_β)
+
+grupy_beta <- tabela_beta %>% mutate(nr = row_number()) %>% group_by(alfa, beta) %>% summarise(od = min(nr), do = max(nr), .groups = "drop")
+
+tabela_html_beta <- tabela_beta %>%
+  select(-alfa, -beta) %>%
+  tabela(podpis = "Średnia, obciążenie, odchylenie standardowe i RMSE estymatorów", cyfry = 3,
+         col.names = c("k", rep(c("Średnia", "Obciążenie", "Odch. std.", "RMSE"), 2)), wysokosc = "600px") %>%
+  add_header_above(c(" " = 1, "Estymator α" = 4, "Estymator β" = 4))
+
+for (i in seq_len(nrow(grupy_beta))) {
+  tabela_html_beta <- pack_rows(tabela_html_beta, paste0("α = ", grupy_beta$alfa[i], ", β = ", grupy_beta$beta[i]),
+                                grupy_beta$od[i], grupy_beta$do[i],
+                                label_row_css = "font-weight: bold; color: var(--text-color); background-color: var(--background-color);")
+}
+
+tabela_html_beta
+```
+
+### Obciążenie i błąd estymatorów
+
+Aby porównywać wyniki dla parametrów różnej wielkości, na wykresach przedstawiamy obciążenie i RMSE względne, czyli podzielone przez prawdziwą wartość parametru.
+
+```{r, fig.width=10, fig.height=5.5}
+podsumowanie_beta %>%
+  ggplot(aes(x = k, y = obciazenie_wzgledne, color = kombinacja)) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "gray50") +
+  geom_line(linewidth = 0.8) +
+  geom_point(size = 1.6) +
+  facet_wrap(~ parametr, labeller = as_labeller(function(v) paste("Estymator", v))) +
+  scale_x_log10(breaks = liczebnosci_beta) +
+  scale_y_continuous(labels = scales::percent) +
+  scale_color_manual(values = kolory) +
+  labs(title = "Względne obciążenie estymatorów", x = "Liczebność próby k (skala logarytmiczna)",
+       y = "Obciążenie / prawdziwa wartość", color = NULL) +
+  theme_dynamic() +
+  tytul_wykresu() +
+  theme(legend.position = "bottom")
+```
+
+```{r, fig.width=10, fig.height=5.5}
+podsumowanie_beta %>%
+  ggplot(aes(x = k, y = rmse_wzgledny, color = kombinacja)) +
+  geom_line(linewidth = 0.8) +
+  geom_point(size = 1.6) +
+  facet_wrap(~ parametr, labeller = as_labeller(function(v) paste("Estymator", v))) +
+  scale_x_log10(breaks = liczebnosci_beta) +
+  scale_y_log10(labels = scales::percent) +
+  scale_color_manual(values = kolory) +
+  labs(title = "Względny pierwiastek błędu średniokwadratowego", subtitle = "Obie osie w skali logarytmicznej",
+       x = "Liczebność próby k", y = "RMSE / prawdziwa wartość", color = NULL) +
+  theme_dynamic() +
+  tytul_wykresu() +
+  theme(legend.position = "bottom")
+
+wartosc_beta <- function(miara, a, b, k, par = "α") {
+  podsumowanie_beta[[miara]][podsumowanie_beta$alfa == a & podsumowanie_beta$beta == b &
+                               podsumowanie_beta$k == k & podsumowanie_beta$parametr == par]
+}
+
+nachylenie <- podsumowanie_beta %>%
+  filter(k >= 50) %>%
+  group_by(kombinacja, parametr) %>%
+  summarise(b = coef(lm(log(rmse) ~ log(k)))[2], .groups = "drop")
+```
+
+Estymatory największej wiarygodności parametrów rozkładu beta są dla małych prób wyraźnie obciążone w górę – systematycznie zawyżają oba parametry. Dla $k = 5$ średnia ocen jest kilkukrotnie wyższa od prawdziwej wartości, np. dla $\alpha = \beta = 2$ średnia ocena $\alpha$ wynosi `r liczba(wartosc_beta("srednia", 2, 2, 5))`, a dla $\alpha = 10, \beta = 2$ aż `r liczba(wartosc_beta("srednia", 10, 2, 5))`. Obciążenie szybko maleje wraz z liczbą danych i dla $k \geq 500$ nie przekracza kilku procent prawdziwej wartości.
+
+Podobnie maleje rozrzut estymatorów. Na wykresie w skali logarytmicznej względny RMSE układa się w niemal równoległe proste o nachyleniu bliskim $-\tfrac{1}{2}$ (dla $k \geq 50$ średnio `r liczba(mean(nachylenie$b))`), co oznacza, że błąd estymacji maleje proporcjonalnie do $1/\sqrt{k}$ – czterokrotne zwiększenie próby zmniejsza błąd mniej więcej o połowę. Jest to typowa własność estymatorów największej wiarygodności.
+
+W liczbach bezwzględnych błąd jest tym większy, im większy jest szacowany parametr. Dla $k = 100$ RMSE estymatora $\alpha$ wynosi `r liczba(wartosc_beta("rmse", 1, 1, 100), 3)` przy $\alpha = \beta = 1$ i `r liczba(wartosc_beta("rmse", 10, 10, 100), 3)` przy $\alpha = \beta = 10$. Po przeliczeniu na błąd względny różnice między kombinacjami parametrów są już znacznie mniejsze, a przy dużych próbach linie na wykresie leżą blisko siebie. Największe względne błędy dla małych prób występują, gdy szacowany parametr jest duży, a drugi mały (np. $\alpha$ przy $\alpha = 10, \beta = 1$ lub $\beta = 2$). Rozkład jest wtedy silnie skupiony przy jednym końcu przedziału i kilka obserwacji niesie mało informacji o kształcie jego ogona.
+
+### Rozkład estymatorów
+
+Teoria mówi, że estymatory największej wiarygodności mają asymptotycznie rozkład normalny. Sprawdźmy, od jakiej liczebności próby można to zaobserwować. Poniższe histogramy przedstawiają rozkład estymatora $\alpha$ dla $\alpha = 2, \beta = 10$.
+
+```{r, fig.width=10, fig.height=6}
+estymatory %>%
+  filter(alfa == 2, beta == 10) %>%
+  ggplot(aes(x = alfa_daszek)) +
+  geom_histogram(bins = 25, fill = "lightblue", color = "white") +
+  geom_vline(xintercept = 2, color = "#b2182b", linetype = "dashed") +
+  facet_wrap(~ k, scales = "free", labeller = as_labeller(function(v) paste("k =", v))) +
+  labs(title = "Rozkład estymatora α dla α = 2, β = 10",
+       subtitle = "Czerwona linia – prawdziwa wartość parametru; każdy panel ma własną skalę",
+       x = "Ocena parametru α", y = "Liczebność") +
+  theme_dynamic() +
+  tytul_wykresu()
+```
+
+```{r}
+normalnosc_beta <- podsumowanie_beta %>%
+  group_by(k) %>%
+  summarise(`Średnia skośność` = mean(skosnosc),
+            `Odrzucenia normalności` = paste0(sum(p < 0.05), " z ", n()),
+            .groups = "drop")
+
+tabela(normalnosc_beta, podpis = "Normalność estymatorów (test Shapiro-Wilka, 9 kombinacji parametrów × 2 estymatory)")
+```
+
+Dla małych prób rozkład estymatorów jest silnie prawostronnie skośny: większość ocen skupia się w pobliżu prawdziwej wartości, ale pojedyncze próby dają oceny wielokrotnie od niej większe. To właśnie te skrajne oceny odpowiadają za duże obciążenie. Wraz ze wzrostem liczby danych skośność maleje (średnio z `r liczba(normalnosc_beta[["Średnia skośność"]][1])` dla $k = 5$ do `r liczba(normalnosc_beta[["Średnia skośność"]][7])` dla $k = 1000$), a test Shapiro-Wilka coraz rzadziej odrzuca normalność. Dla prób liczących do 100 obserwacji normalność jest odrzucana niemal zawsze, a dopiero przy 1000 obserwacjach rozkład estymatorów w większości przypadków nie różni się istotnie od normalnego.
+
+## Wnioski z części 3
+
+- Estymatory największej wiarygodności parametrów rozkładu beta są **obciążone dla małych prób** – systematycznie zawyżają parametry, a dla $k = 5$ średnia ocena bywa kilkukrotnie wyższa od prawdziwej wartości. Obciążenie zanika wraz ze wzrostem liczby danych, co jest zgodne z asymptotyczną nieobciążonością tych estymatorów.
+- **Błąd estymacji maleje proporcjonalnie do $1/\sqrt{k}$.** Przy małych próbach przejście z 5 do 20 obserwacji zmniejsza RMSE kilkukrotnie, a przy dużych kolejne obserwacje poprawiają dokładność coraz wolniej.
+- **Wielkość parametrów** wpływa przede wszystkim na bezwzględny błąd estymacji – większe parametry są szacowane z większym błędem bezwzględnym, ale błąd względny jest dla dużych prób podobny dla wszystkich kombinacji. Najtrudniejsze do oszacowania są duże parametry przy silnie asymetrycznych rozkładach.
+- **Rozkład estymatorów** dla małych prób jest silnie prawostronnie skośny, a zbliża się do normalnego dopiero przy kilkuset–tysiącu obserwacji.
+
+# Podsumowanie
+
+Wszystkie trzy części projektu pokazują, jak bardzo wnioski statystyczne zależą od liczebności próby. W części 1 rozkład średnich zbliża się do normalnego zgodnie z centralnym twierdzeniem granicznym, ale tempo tej zbieżności zależy od skośności i grubości ogonów rozkładu wyjściowego – dla bardzo skośnych rozkładów nawet tysiąc obserwacji nie wystarcza. W części 2 zmniejszenie próby z 104 do 35 obserwacji zmieniło wniosek o normalności stóp zwrotu jednej ze spółek. W części 3 estymatory największej wiarygodności okazały się wyraźnie obciążone i nienormalne dla małych prób, a ich dobre asymptotyczne własności ujawniły się dopiero przy kilkuset obserwacjach.
