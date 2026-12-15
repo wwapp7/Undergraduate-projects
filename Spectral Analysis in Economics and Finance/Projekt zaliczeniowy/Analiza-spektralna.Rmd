@@ -1,0 +1,324 @@
+---
+title: "Analiza spektralna średniej temperatury w Delhi"
+author: "Wiktor Wójcik"
+date: "2025-01-30"
+output:
+  rmdformats::downcute:
+    toc_depth: 3
+    df_print: paged
+    code_folding: hide
+    dev: "svglite"
+    mathjax: null
+    pandoc_args: ["--mathml"]
+    version: 5
+    bootswatch: flatly
+---
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+knitr::opts_chunk$set(warning = FALSE, message = FALSE)
+knitr::opts_chunk$set(dev = 'svglite', dev.args = list(bg = "transparent"))
+options(knitr.kable.NA = "–")
+```
+```{css, echo=FALSE}
+h1 {
+  text-align: center;
+}
+
+h4 {
+  text-align: right;
+}
+
+math {
+  font-size: 1.15em;
+}
+
+:root, body, * {
+  scrollbar-color:
+    color-mix(in srgb, var(--text-color) 40%, transparent)
+    var(--page-background) !important;
+
+  scrollbar-width: thin !important;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--page-background);
+}
+
+::-webkit-scrollbar-thumb {
+  background-color:
+    color-mix(in srgb, var(--text-color) 40%, transparent);
+
+  border-radius: 5px;
+  border: 2px solid var(--page-background);
+}
+
+::-webkit-scrollbar-corner {
+  background: var(--page-background);
+}
+```
+```{r, echo=FALSE}
+library(dplyr)
+library(tidyr)
+library(ggplot2)
+library(knitr)
+library(kableExtra)
+library(EnvStats)
+
+theme_dynamic <- function() {
+  theme_minimal(base_size = 12) +
+    theme(
+      plot.title = element_text(color = "gray50"),
+      plot.subtitle = element_text(color = "gray50"),
+      axis.title = element_text(color = "gray50"),
+      axis.text = element_text(color = "gray50"),
+      axis.text.x = element_text(color = "gray50"),
+      strip.text = element_text(color = "gray50"),
+      legend.title = element_text(color = "gray50"),
+      legend.text = element_text(color = "gray50"),
+      plot.background = element_rect(fill = "transparent", color = NA),
+      panel.background = element_rect(fill = "transparent", color = NA),
+      legend.background = element_rect(fill = "transparent", color = NA),
+      panel.grid.major = element_blank(),
+      panel.grid.minor = element_line(color = "gray50")
+    )
+}
+
+tytul_wykresu <- function() {
+  theme(plot.title = element_text(size = 14, face = "bold", hjust = 0.5),
+        plot.subtitle = element_text(hjust = 0.5))
+}
+
+tabela <- function(df, podpis = NULL, cyfry = 2, wysokosc = NULL, ...) {
+  wynik <- kbl(df,
+               format = "html",
+               digits = cyfry,
+               align = "c",
+               escape = FALSE,
+               caption = if (!is.null(podpis)) paste0("<div style='text-align:center;'>", podpis, "</div>"),
+               ...) %>%
+    kable_styling(full_width = TRUE, position = "center") %>%
+    row_spec(0, bold = TRUE, color = "white", background = "black")
+  if (nrow(df) > 0) {
+    wynik <- row_spec(wynik, seq_len(nrow(df)), color = "var(--text-color)", background = "var(--background-color)")
+  }
+  if (!is.null(wysokosc)) {
+    wynik <- scroll_box(wynik, width = "100%", height = wysokosc)
+  }
+  wynik
+}
+
+liczba <- function(x, cyfry = 2) {
+  format(round(x, cyfry), decimal.mark = ",", nsmall = cyfry, big.mark = " ")
+}
+
+periodogram <- function(x, okno = NULL) {
+  p <- spec.pgram(x, kernel = okno, log = "no", taper = 0, pad = 0, fast = FALSE,
+                  demean = TRUE, detrend = TRUE, plot = FALSE)
+  data.frame(czestotliwosc = p$freq, moc = p$spec, okres = 1 / p$freq)
+}
+
+piki <- function(p, n = 5) {
+  lokalne <- which(diff(sign(diff(p$moc))) == -2) + 1
+  p[lokalne, ] %>% arrange(desc(moc)) %>% head(n)
+}
+
+okna <- list("Daniell, m = 3" = kernel("daniell", 3),
+             "Daniell, m = 6" = kernel("daniell", 6),
+             "Zmodyfikowany Daniell, m = (2, 2)" = kernel("daniell", c(2, 2)))
+
+wygladzone <- function(x) {
+  bind_rows(lapply(names(okna), function(n) periodogram(x, okna[[n]]) %>% mutate(okno = n))) %>%
+    mutate(okno = factor(okno, levels = names(okna)))
+}
+
+kolor <- "#5fa8d3"
+akcent <- "#b2182b"
+```
+
+# Opis projektu
+
+Dane uwzględnione w projekcie pochodzą z serwisu [Kaggle](https://www.kaggle.com/datasets/sumanthvrao/daily-climate-time-series-data). Odnoszą się one do wskaźników meteorologicznych rejestrowanych codziennie w mieście Delhi w Indiach. Analizowany zbiór obejmuje dokładnie cztery pełne lata, od 1 stycznia 2013 r. do 31 grudnia 2016 r. W analizie uwzględniona zostanie tylko jedna zmienna, czyli *meantemp*, a więc średnia temperatura zarejestrowana danego dnia. W badaniu sprawdzona ona zostanie pod kątem występowania cykli.
+
+```{r}
+DaneProjekt <- read.csv("data/DaneProjekt.csv")
+DaneProjekt$date <- as.Date(DaneProjekt$date)
+dane <- DaneProjekt$meantemp
+```
+
+# Przedstawienie danych
+
+Na początku przedstawiony zostanie wykres badanego szeregu czasowego, obejmującego `r nrow(DaneProjekt)` dni:
+
+```{r, fig.width=10, fig.height=4.5}
+ggplot(DaneProjekt, aes(x = date, y = meantemp)) +
+  geom_line(color = kolor) +
+  labs(title = "Średnia dzienna temperatura w Delhi w latach 2013–2016",
+       x = "Data", y = "Temperatura (°C)") +
+  scale_x_date(date_breaks = "6 months", date_labels = "%Y-%m") +
+  theme_dynamic() +
+  tytul_wykresu() +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+```
+
+Już na wykresie widoczna jest wyraźna sezonowość. Temperatura rośnie od stycznia do maja i czerwca, w porze monsunowej (lipiec–wrzesień) lekko spada, a jesienią i zimą spada wyraźnie.
+
+W celu analizy spektralnej dane muszą zostać zbadane pod kątem występowania wartości odstających. Wpierw narysowany zostanie wykres pudełkowy:
+
+```{r, fig.width=10, fig.height=2.5}
+ggplot(DaneProjekt, aes(x = meantemp, y = "")) +
+  geom_boxplot(fill = kolor, alpha = 0.4, color = "gray50") +
+  labs(title = "Wykres pudełkowy średniej temperatury", x = "Temperatura (°C)", y = NULL) +
+  theme_dynamic() +
+  tytul_wykresu()
+```
+
+Na wykresie nie widać wartości wykraczających poza wąsy, co może wskazywać na brak wartości odstających. Dla pewności przeprowadzony zostanie jeszcze test Rosnera. Wykonany zostanie właśnie ten test, a nie test Grubbsa lub Dixona, z uwagi na duży zbiór danych. Test Rosnera zakłada jednak normalność rozkładu, a rozkład temperatury w ciągu roku ze względu na sezonowość taki nie jest. Dlatego test przeprowadzony zostanie na składniku losowym szeregu, czyli na danych po usunięciu trendu i sezonowości metodą dekompozycji klasycznej, opisaną szerzej w dalszej części. Sprawdzone zostaną trzy potencjalne wartości odstające.
+
+```{r}
+dane_zdekomponowane <- decompose(ts(dane, frequency = 365))
+skladnik_losowy <- as.numeric(dane_zdekomponowane$random)
+daty_losowe <- DaneProjekt$date[!is.na(skladnik_losowy)]
+skladnik_losowy <- skladnik_losowy[!is.na(skladnik_losowy)]
+
+rosner_result <- rosnerTest(skladnik_losowy, k = 3)
+
+rosner_result$all.stats %>%
+  transmute(`Krok` = i + 1, `Średnia` = Mean.i, `Odchylenie standardowe` = SD.i,
+            `Wartość` = Value, `Statystyka R` = `R.i+1`, `Wartość krytyczna` = `lambda.i+1`,
+            `Odstająca` = ifelse(Outlier, "tak", "nie")) %>%
+  tabela("Test Rosnera dla 3 potencjalnych wartości odstających (składnik losowy)", cyfry = 3)
+```
+
+We wszystkich krokach statystyka testowa jest mniejsza od wartości krytycznej, co potwierdza brak wartości odstających w danych. Teraz można przejść do właściwej analizy spektralnej.
+
+# Analiza spektralna
+
+## Szereg pierwotny
+
+Na początku wyznaczony zostanie periodogram naiwny. Na osi poziomej znajduje się częstotliwość wyrażona w cyklach na dzień, a odpowiadający jej okres (w dniach) jest jej odwrotnością.
+
+```{r, fig.width=10, fig.height=4.5}
+p1 <- periodogram(dane)
+piki1 <- piki(p1)
+
+ggplot(p1, aes(x = czestotliwosc, y = moc)) +
+  geom_line(color = kolor) +
+  geom_point(data = head(piki1, 2), color = akcent, size = 2) +
+  geom_text(data = head(piki1, 2), aes(label = paste0("okres ", liczba(okres, 1), " dni")),
+            color = "gray50", hjust = -0.15, vjust = 0.2) +
+  coord_cartesian(xlim = c(0, 0.03)) +
+  labs(title = "Periodogram naiwny średniej temperatury",
+       subtitle = "Zakres częstotliwości ograniczono do 0,03, ponieważ dla wyższych moc jest bliska zeru",
+       x = "Częstotliwość (cykle na dzień)", y = "Moc") +
+  theme_dynamic() +
+  tytul_wykresu()
+```
+
+Teraz zostanie on wygładzony za pomocą trzech okien: okna Daniella o szerokości $m = 3$ i $m = 6$ oraz zmodyfikowanego okna Daniella $m = (2, 2)$.
+
+```{r, fig.width=10, fig.height=7}
+ggplot(wygladzone(dane), aes(x = czestotliwosc, y = moc)) +
+  geom_line(color = kolor) +
+  facet_wrap(~ okno, ncol = 1, scales = "free_y") +
+  coord_cartesian(xlim = c(0, 0.03)) +
+  labs(title = "Wygładzone periodogramy średniej temperatury",
+       x = "Częstotliwość (cykle na dzień)", y = "Moc") +
+  theme_dynamic() +
+  tytul_wykresu()
+```
+
+Jak można zauważyć, widoczny jest bardzo silny pik dla niskiej częstotliwości. Pięć najsilniejszych lokalnych maksimów periodogramu naiwnego przedstawiono w tabeli:
+
+```{r}
+piki1 %>%
+  transmute(`Częstotliwość` = liczba(czestotliwosc, 5), `Okres (dni)` = liczba(okres, 1), `Moc` = liczba(moc, 1)) %>%
+  tabela("Najsilniejsze piki periodogramu naiwnego")
+```
+
+Wyniki wskazują na ewidentny cykl roczny o okresie `r liczba(piki1$okres[1], 2)` dni. Drugi co do wielkości pik, o mocy około `r round(piki1$moc[1] / piki1$moc[2])` razy mniejszej, odpowiada okresowi `r liczba(piki1$okres[2], 1)` dni, czyli pół roku. Nie jest to odrębny cykl, lecz harmoniczna cyklu rocznego. Przebieg temperatury w ciągu roku nie jest sinusoidą: po szybkim wzroście wiosną następuje spłaszczenie i lekki spadek w porze monsunowej, a dopiero potem wyraźny spadek. Takie odchylenie od kształtu sinusoidy widmo opisuje właśnie dodatkowymi pikami dla wielokrotności częstotliwości rocznej. W celu dalszej analizy cykl roczny zostanie odfiltrowany z danych za pomocą dekompozycji szeregu czasowego.
+
+## Dekompozycja szeregu
+
+Do odfiltrowania cyklu rocznego wykorzystana zostanie dekompozycja klasyczna (addytywna) z okresem 365 dni. Szereg rozkładany jest na trend (wyznaczony średnią ruchomą o długości jednego roku), składnik sezonowy (średni profil roczny) oraz składnik losowy. Ze względu na średnią ruchomą trend i składnik losowy nie są wyznaczone dla pierwszego i ostatniego półrocza, dlatego składnik losowy obejmuje `r length(skladnik_losowy)` dni, od `r format(min(daty_losowe), "%d.%m.%Y")` do `r format(max(daty_losowe), "%d.%m.%Y")`.
+
+```{r, fig.width=10, fig.height=8}
+data.frame(date = DaneProjekt$date,
+           `Szereg pierwotny` = as.numeric(dane_zdekomponowane$x),
+           `Trend` = as.numeric(dane_zdekomponowane$trend),
+           `Składnik sezonowy` = as.numeric(dane_zdekomponowane$seasonal),
+           `Składnik losowy` = as.numeric(dane_zdekomponowane$random),
+           check.names = FALSE) %>%
+  pivot_longer(-date, names_to = "skladnik", values_to = "wartosc") %>%
+  mutate(skladnik = factor(skladnik, levels = c("Szereg pierwotny", "Trend", "Składnik sezonowy", "Składnik losowy"))) %>%
+  filter(!is.na(wartosc)) %>%
+  ggplot(aes(x = date, y = wartosc)) +
+  geom_line(color = kolor, linewidth = 0.4) +
+  facet_wrap(~ skladnik, ncol = 1, scales = "free_y") +
+  scale_x_date(date_breaks = "6 months", date_labels = "%Y-%m") +
+  labs(title = "Dekompozycja klasyczna średniej temperatury", x = "Data", y = "Temperatura (°C)") +
+  theme_dynamic() +
+  tytul_wykresu() +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+```
+
+Trend zmienia się łagodnie, w przedziale około `r liczba(diff(range(dane_zdekomponowane$trend, na.rm = TRUE)), 1)` °C, a cała regularna zmienność roczna została przeniesiona do składnika sezonowego. Dane po odfiltrowaniu cyklu rocznego, czyli składnik losowy, przedstawiono poniżej:
+
+```{r, fig.width=10, fig.height=4.5}
+ggplot(data.frame(date = daty_losowe, wartosc = skladnik_losowy), aes(x = date, y = wartosc)) +
+  geom_line(color = kolor, linewidth = 0.4) +
+  geom_hline(yintercept = 0, color = "gray50", linetype = "dashed") +
+  labs(title = "Średnia temperatura po odfiltrowaniu trendu i cyklu rocznego",
+       x = "Data", y = "Odchylenie temperatury (°C)") +
+  scale_x_date(date_breaks = "6 months", date_labels = "%Y-%m") +
+  theme_dynamic() +
+  tytul_wykresu() +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+```
+
+## Składnik losowy
+
+Teraz kolejny raz wyznaczony zostanie periodogram naiwny, tym razem dla składnika losowego:
+
+```{r, fig.width=10, fig.height=4.5}
+p2 <- periodogram(skladnik_losowy)
+
+ggplot(p2, aes(x = czestotliwosc, y = moc)) +
+  geom_line(color = kolor, linewidth = 0.4) +
+  labs(title = "Periodogram naiwny składnika losowego",
+       x = "Częstotliwość (cykle na dzień)", y = "Moc") +
+  theme_dynamic() +
+  tytul_wykresu()
+```
+
+Na wykresie widocznych jest zbyt wiele pików i periodogram jest trudny do interpretacji. W celu polepszenia widoczności potencjalnych cykli zostanie on wygładzony tymi samymi oknami co wcześniej.
+
+```{r, fig.width=10, fig.height=7}
+ggplot(wygladzone(skladnik_losowy), aes(x = czestotliwosc, y = moc)) +
+  geom_line(color = kolor) +
+  facet_wrap(~ okno, ncol = 1, scales = "free_y") +
+  labs(title = "Wygładzone periodogramy składnika losowego",
+       x = "Częstotliwość (cykle na dzień)", y = "Moc") +
+  theme_dynamic() +
+  tytul_wykresu()
+```
+
+```{r}
+piki2 <- piki(p2)
+autokorelacja <- acf(skladnik_losowy, plot = FALSE, lag.max = 1)$acf[2]
+udzial <- sum(p2$moc[p2$okres > 7]) / sum(p2$moc)
+
+piki2 %>%
+  transmute(`Częstotliwość` = liczba(czestotliwosc, 5), `Okres (dni)` = liczba(okres, 1), `Moc` = liczba(moc, 1)) %>%
+  tabela("Najsilniejsze piki periodogramu naiwnego składnika losowego")
+```
+
+Wygładzony periodogram nie wykazuje wyraźnych, pojedynczych pików o znacząco większej mocy, które wskazywałyby na istnienie dominującego cyklu. Najsilniejsze piki periodogramu naiwnego mają zbliżoną moc i rozkładają się na różne okresy, bez wspólnej prawidłowości, a po wygładzeniu się zacierają. Moc jest za to skupiona w niskich częstotliwościach i maleje wraz ze wzrostem częstotliwości: okresom dłuższym niż tydzień odpowiada `r liczba(100 * udzial, 0)`% całkowitej mocy. Taki kształt widma jest typowy dla procesu z dodatnią autokorelacją, a nie dla cyklu. Współczynnik autokorelacji pierwszego rzędu składnika losowego wynosi `r liczba(autokorelacja, 2)`, co oznacza, że dni cieplejsze lub chłodniejsze od normy sezonowej występują seriami trwającymi zwykle kilka dni.
+
+# Wnioski
+
+Jedynym wyraźnym cyklem w średniej dziennej temperaturze w Delhi jest cykl roczny. Towarzyszący mu pik o okresie pół roku jest harmoniczną wynikającą z niesinusoidalnego przebiegu temperatury w ciągu roku, związanego z porą monsunową. Po odfiltrowaniu trendu i cyklu rocznego za pomocą dekompozycji klasycznej w danych nie pozostaje żadna jednoznaczna okresowość. Widmo składnika losowego jest skupione w niskich częstotliwościach, co odzwierciedla kilkudniową trwałość odchyleń temperatury od normy sezonowej, a nie obecność kolejnego cyklu.
