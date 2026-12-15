@@ -1,6 +1,6 @@
 # Travelling Salesman Problem – Comparison of Optimisation Algorithms
 
-[View the full report](Problem-komiwojazera.pdf)
+[View the full PDF report](Problem-komiwojazera.pdf)
 
 A comparison of seven heuristics and metaheuristics for the symmetric Travelling Salesman Problem on three classic TSPLIB instances. Every algorithm was run over a grid of its parameters, and all saved tours were re-verified against the distance matrices. Solution quality is measured as the gap to the known optimum.
 
