@@ -52,6 +52,10 @@ rmarkdown::render("Skalowanie-wielowymiarowe.Rmd")
 
 The rendered report is an HTML page with a light and dark mode, collapsible code, a table of contents and interactive 3D plots. Formulas are rendered as MathML, so they display without an internet connection.
 
+## Course
+
+Statistical data analysis (Statystyczna analiza danych), AGH University of Krakow, Faculty of Management, December 2024
+
 ## Author
 
 Wiktor Wójcik
