@@ -58,6 +58,10 @@ rmarkdown::render("Wplyw-kryzysu-z-lat-2008-2009.Rmd")
 
 The rendered report is an HTML page with a light and dark mode, collapsible code and a table of contents.
 
+## Course
+
+Introduction to data analysis (Wstęp do analizy danych), AGH University of Krakow, Faculty of Management, December 2023
+
 ## Author
 
 Wiktor Wójcik
