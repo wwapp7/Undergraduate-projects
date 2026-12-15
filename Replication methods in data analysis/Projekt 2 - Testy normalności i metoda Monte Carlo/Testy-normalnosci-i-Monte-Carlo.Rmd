@@ -1,0 +1,251 @@
+---
+title: "Testy normalności i metoda Monte Carlo"
+subtitle: "Rozkłady cech powiatów województw mazowieckiego i śląskiego"
+author: "Wiktor Kostera, Filip Regulski, Wiktor Wójcik, Wojciech Kantor"
+date: "Czerwiec 2024"
+output:
+  pdf_document:
+    template: eisvogel
+    latex_engine: xelatex
+    toc: false
+    number_sections: true
+    fig_caption: true
+    pandoc_args: ["--lua-filter=wciecia.lua"]
+mainfont: "Times New Roman"
+sansfont: "Times New Roman"
+header-includes:
+  - \usepackage{polyglossia}
+  - \setdefaultlanguage{polish}
+  - \AtBeginDocument{\renewcommand{\tablename}{Tabela}}
+  - \AtBeginDocument{\renewcommand{\figurename}{Rysunek}}
+  - \usepackage{graphicx}
+  - \usepackage{float}
+  - \usepackage{placeins}
+  - \usepackage{tocloft}
+  - \usepackage{booktabs}
+  - \usepackage{colortbl}
+  - \usepackage{xcolor}
+  - \renewcommand{\cftsecfont}{}
+  - \renewcommand{\cftsecpagefont}{}
+  - \setlength{\cftsubsecindent}{1.5em}
+  - \renewcommand{\cftsecleader}{\cftdotfill{\cftdotsep}}
+  - \renewcommand{\cftsubsecleader}{\cftdotfill{\cftdotsep}}
+  - \setlength{\parskip}{0.6em}
+---
+
+```{=latex}
+\begin{titlepage}
+\centering
+\vspace*{1cm}
+\includegraphics[width=0.22\textwidth]{img/logo_agh.png}
+
+\vspace{1cm}
+{\large AKADEMIA GÓRNICZO–HUTNICZA IM. STANISŁAWA STASZICA W KRAKOWIE}
+
+\vspace{0.5cm}
+{\large WYDZIAŁ ZARZĄDZANIA}
+
+\vspace{1.2cm}
+{\LARGE \textbf{Testy normalności i metoda Monte Carlo}}
+
+\vspace{0.3cm}
+{\Large Rozkłady cech powiatów województw mazowieckiego i śląskiego}
+
+\vspace{0.5cm}
+{\Large Metody replikacyjne w analizie danych}
+
+\vfill
+\begin{flushleft}
+\Large Autorzy: \hfill \begin{tabular}[t]{@{}r@{}}Wiktor Kostera, Filip Regulski \\ Wiktor Wójcik, Wojciech Kantor\end{tabular} \\[0.3cm]
+\Large Kierunek studiów: \hfill Informatyka i Ekonometria \\[0.3cm]
+\end{flushleft}
+\vfill
+{\textit{\large Kraków, 2024}}
+\end{titlepage}
+
+\clearpage
+\renewcommand{\contentsname}{Spis treści}
+\tableofcontents
+\clearpage
+```
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE, warning = FALSE, message = FALSE,
+                      dev = "cairo_pdf", fig.align = "center", fig.pos = "H",
+                      fig.width = 6.5, fig.height = 3.4)
+options(knitr.kable.NA = "")
+
+library(dplyr)
+library(tidyr)
+library(readxl)
+library(ggplot2)
+library(kableExtra)
+library(scales)
+library(e1071)
+library(tseries)
+library(fitdistrplus)
+czcionka <- "Times New Roman"
+paleta <- c(mazowieckie = "#1f5f8b", `śląskie` = "#2e8b57")
+akcent <- "#c0392b"
+
+theme_projekt <- function(base_size = 10.5) {
+  theme_minimal(base_size = base_size, base_family = czcionka) +
+    theme(panel.grid.minor = element_blank(),
+          strip.text = element_text(face = "bold"),
+          legend.position = "bottom")
+}
+theme_set(theme_projekt())
+update_geom_defaults("text", list(family = czcionka))
+
+liczba <- function(x, d = 4) formatC(x, format = "f", digits = d, big.mark = " ", decimal.mark = ",")
+pwart <- function(x, d = 4) ifelse(x == 0, "< 0,001", liczba(x, d))
+pklas <- function(x, d = 4) ifelse(x < 0.0001, "< 0,0001", liczba(x, d))
+
+tabela <- function(df, podpis, align = c("l", rep("r", ncol(df) - 1)), ...) {
+  kbl(df, format = "latex", booktabs = TRUE, caption = podpis, linesep = "", align = align, ...) %>%
+    kable_styling(latex_options = c("striped", "hold_position"), stripe_color = "gray!12", font_size = 9)
+}
+
+zmienne <- c(Wypadki = "Liczba wypadków", Samochody = "Liczba samochodów",
+             Przestepstwa = "Liczba przestępstw", Przyczepy = "Liczba przyczep i naczep")
+
+surowe <- read_excel("data/Dane_powiaty.xlsx") %>%
+  transmute(powiat = trimws(`Nazwa powiatu`),
+            wojewodztwo = rep(c("mazowieckie", "śląskie"), c(42, 36)),
+            Wypadki = `Wypadki na 1000 mieszkońców`,
+            Samochody = `Liczb samochdów na 1000 mieszkańców`,
+            Przestepstwa = `Liczba przestępstw stwierdzonych przez policję na 1000 mieszkańców`,
+            Przyczepy = `Liczba przyczep i naczep na 1000 mieszkańców`)
+usuniete <- c("Powiat m. Mysłowice", "Powiat grodziski", "Powiat m. Katowice",
+              "Powiat m. Dąbrowa Górnicza", "Powiat łosicki")
+dane <- surowe %>% filter(!powiat %in% usuniete) %>% as.data.frame()
+mazowieckie <- dane[dane$wojewodztwo == "mazowieckie", ]
+slaskie <- dane[dane$wojewodztwo == "śląskie", ]
+```
+
+# Wstęp
+
+W projekcie wykorzystano dane z Banku Danych Lokalnych GUS dotyczące powiatów województw mazowieckiego i śląskiego. Są to te same dane co w projekcie poświęconym testom permutacyjnym, po usunięciu tych samych wartości odstających (40 powiatów mazowieckich i 33 śląskie). Badano następujące zmienne:
+
+* liczba wypadków drogowych na 1000 mieszkańców;
+* liczba samochodów osobowych na 1000 mieszkańców;
+* liczba przestępstw stwierdzonych przez Policję na 1000 mieszkańców;
+* liczba przyczep i naczep na 1000 mieszkańców.
+
+Dla każdej zmiennej obliczono statystyki opisowe, a jej rozkład przedstawiono na histogramach. Następnie za pomocą odpowiednich testów zbadano zgodność rozkładów zmiennych z rozkładem normalnym. Do zmiennej, której rozkład najbardziej odbiegał od normalnego, czyli liczby przyczep i naczep na 1000 mieszkańców, dopasowano rozkład gamma. Na jego podstawie metodą Monte Carlo wyznaczono wartości krytyczne testu równości dwóch wartości oczekiwanych i porównano je z wartościami teoretycznymi, aby sprawdzić, czy zastąpienie wartości teoretycznych empirycznymi zmieni wynik testu.
+
+W całym projekcie przyjęto poziom istotności $\alpha = 0{,}05$.
+
+# Statystyki opisowe
+
+Statystyki opisowe zmiennych w podziale na województwa przedstawiono w tabeli \ref{tab:opisowe}: średnią, odchylenie standardowe, skośność i kurtozę. Kurtozę wyznaczono względem rozkładu normalnego, czyli dla rozkładu normalnego wynosi ona 0. Szczególną uwagę poświęcono skośności i kurtozie, które opisują kształt rozkładu, podczas gdy średnia i odchylenie standardowe zależą wyłącznie od skali konkretnych danych.
+
+```{r opisowe}
+opis <- dane %>%
+  pivot_longer(names(zmienne), names_to = "zmienna", values_to = "x") %>%
+  group_by(zmienna, wojewodztwo) %>%
+  summarise(`Średnia` = mean(x), `Odchylenie standardowe` = sd(x), `Skośność` = skewness(x),
+            `Kurtoza` = kurtosis(x), .groups = "drop") %>%
+  pivot_longer(c(`Średnia`, `Odchylenie standardowe`, `Skośność`, `Kurtoza`), names_to = "Statystyka") %>%
+  pivot_wider(names_from = wojewodztwo, values_from = value) %>%
+  mutate(zmienna = factor(zmienna, levels = names(zmienne)),
+         Statystyka = factor(Statystyka, levels = c("Średnia", "Odchylenie standardowe", "Skośność", "Kurtoza"))) %>%
+  arrange(zmienna, Statystyka)
+opis %>%
+  transmute(Statystyka = as.character(Statystyka), Mazowieckie = liczba(mazowieckie), `Śląskie` = liczba(`śląskie`)) %>%
+  tabela("Statystyki opisowe zmiennych w podziale na województwa") %>%
+  pack_rows(index = setNames(rep(4, 4), paste(zmienne, "na 1000 mieszkańców")))
+```
+
+```{r histogramy, fig.cap="Histogramy zmiennych w podziale na województwa", fig.height=3.9}
+dane %>%
+  pivot_longer(names(zmienne), names_to = "zmienna", values_to = "x") %>%
+  mutate(zmienna = factor(zmienne[zmienna], levels = zmienne)) %>%
+  ggplot(aes(x, fill = wojewodztwo, colour = wojewodztwo)) +
+  geom_histogram(bins = 8, alpha = 0.35, linewidth = 0.4, show.legend = FALSE) +
+  scale_fill_manual(values = paleta) +
+  scale_colour_manual(values = paleta) +
+  facet_grid(wojewodztwo ~ zmienna, scales = "free", labeller = labeller(zmienna = label_wrap_gen(20))) +
+  labs(x = "Wartość na 1000 mieszkańców", y = "Liczba powiatów") +
+  theme(strip.text = element_text(size = 8.5))
+sk <- opis %>% filter(Statystyka == "Skośność")
+ku <- opis %>% filter(Statystyka == "Kurtoza")
+```
+
+W województwie mazowieckim skośność każdej zmiennej jest dodatnia, co oznacza asymetrię prawostronną: prawy ogon rozkładu jest dłuższy. Dla liczby samochodów skośność jest jednak bliska zera (`r liczba(sk$mazowieckie[2])`), więc rozkład tej zmiennej jest niemal symetryczny. Kurtoza wszystkich zmiennych jest ujemna, co wskazuje na rozkłady platykurtyczne: bardziej spłaszczone od rozkładu normalnego, o lżejszych ogonach, w których wartości skrajne występują rzadziej.
+
+W województwie śląskim skośność również jest dodatnia dla wszystkich zmiennych. Kurtoza liczby samochodów na 1000 mieszkańców (`r liczba(ku$śląskie[2])`) jako jedyna przekracza zero. Oznacza to rozkład leptokurtyczny, o cięższych ogonach niż rozkład normalny, w którym wartości skrajne występują częściej. Statystyki pozostałych zmiennych przyjmują wartości podobne do tych dla województwa mazowieckiego.
+
+# Testy normalności
+
+Zgodność rozkładu każdej zmiennej z rozkładem normalnym zbadano testem Shapiro-Wilka (`shapiro.test`), testem Kołmogorowa-Smirnowa (`ks.test`) i testem Jarque-Bera (`jarque.bera.test`). Hipotezy wszystkich trzech testów mają postać:
+$$H_0: \text{cecha ma rozkład normalny}, \qquad H_1: \text{cecha nie ma rozkładu normalnego}.$$
+Jeśli wartość p przekracza 0,05, nie ma podstaw do odrzucenia hipotezy zerowej, czyli uznaje się, że cecha ma rozkład normalny. Jeśli wartość p nie przekracza 0,05, hipotezę zerową odrzuca się na rzecz alternatywnej.
+
+```{r normalnosc}
+normalnosc <- dane %>%
+  pivot_longer(names(zmienne), names_to = "zmienna", values_to = "x") %>%
+  group_by(wojewodztwo, zmienna) %>%
+  summarise(sw = shapiro.test(x)$p.value,
+            ks = ks.test(x, "pnorm", mean(x), sd(x))$p.value,
+            jb = jarque.bera.test(x)$p.value, .groups = "drop") %>%
+  mutate(zmienna = factor(zmienna, levels = names(zmienne))) %>%
+  arrange(wojewodztwo, zmienna)
+normalnosc %>%
+  transmute(Zmienna = zmienne[as.character(zmienna)], `Shapiro-Wilka` = liczba(sw),
+            `Kołmogorowa-Smirnowa` = liczba(ks), `Jarque-Bera` = liczba(jb)) %>%
+  tabela("Wartości p testów normalności") %>%
+  pack_rows(index = c("Województwo mazowieckie" = 4, "Województwo śląskie" = 4))
+nt <- function(w, z, k) normalnosc[[k]][normalnosc$wojewodztwo == w & normalnosc$zmienna == z]
+```
+
+W województwie mazowieckim wartości p wszystkich testów dla liczby wypadków, liczby samochodów i liczby przestępstw przekraczają 0,05, co wskazuje na zgodność z rozkładem normalnym. Dla liczby wypadków wartość p testu Shapiro-Wilka (`r liczba(nt("mazowieckie", "Wypadki", "sw"))`) leży jednak blisko poziomu istotności. Jedynym odstępstwem jest test Shapiro-Wilka dla liczby przyczep i naczep: wartość p (`r liczba(nt("mazowieckie", "Przyczepy", "sw"))`) jest mniejsza od 0,05, więc rozkład tej cechy może nie być normalny. Pozostałe testy nie odrzucają normalności tej zmiennej, ale ich wartości p są dla niej jednymi z najniższych.
+
+W województwie śląskim sytuacja jest analogiczna, choć wartości p są przeważnie niższe. Wszystkie testy dla wszystkich zmiennych poza liczbą przyczep i naczep nie dają podstaw do odrzucenia hipotezy zerowej. Jedynie test Shapiro-Wilka dla liczby przyczep i naczep (`r liczba(nt("śląskie", "Przyczepy", "sw"))`) wskazuje na odrzucenie normalności.
+
+Zgodność wyników testów Kołmogorowa-Smirnowa należy traktować ostrożnie. Parametry rozkładu normalnego (średnią i odchylenie standardowe) oszacowano na podstawie tej samej próby, co sprawia, że test jest konserwatywny i zawyża wartości p. Dlatego jego wyniki są wyraźnie wyższe od wyników pozostałych testów. Spośród zastosowanych testów najmocniejszy jest test Shapiro-Wilka, dlatego jego wyniki uznano za rozstrzygające.
+
+# Dopasowanie rozkładu i metoda Monte Carlo
+
+Spośród wszystkich zmiennych jedynie liczba przyczep i naczep odbiegała od rozkładu normalnego w obu województwach według testu Shapiro-Wilka. Ze względu na dodatnie wartości i prawostronną asymetrię dopasowano do niej rozkład gamma metodą największej wiarygodności (funkcja `fitdist`), wykorzystując dane z obu województw.
+
+```{r gamma}
+set.seed(123)
+parametry <- fitdist(dane$Przyczepy, "gamma")$estimate
+ksztalt <- parametry[["shape"]]
+tempo <- parametry[["rate"]]
+ks_gamma <- ks.test(dane$Przyczepy, "pgamma", ksztalt, tempo)$p.value
+test_t <- t.test(mazowieckie$Przyczepy, slaskie$Przyczepy, var.equal = TRUE)
+t_teor <- qt(0.975, 71)
+lm <- function(x) sub(",", "{,}", liczba(x), fixed = TRUE)
+```
+
+Oszacowane parametry wyniosły: parametr kształtu `r liczba(ksztalt)` i parametr tempa `r liczba(tempo)`. Test zgodności Kołmogorowa-Smirnowa z dopasowanym rozkładem gamma dał wartość p równą `r liczba(ks_gamma)`. Nie ma więc podstaw do odrzucenia hipotezy, że liczba przyczep i naczep ma rozkład gamma (z zastrzeżeniem dotyczącym oszacowanych parametrów, opisanym wyżej).
+
+Następnie przeprowadzono test równości dwóch wartości oczekiwanych dla tej zmiennej:
+$$H_0: m_1 = m_2, \qquad H_1: m_1 \neq m_2, \qquad t = \frac{\bar{X}_1 - \bar{X}_2}{\sqrt{S_p^2\left(\frac{1}{n_1} + \frac{1}{n_2}\right)}},$$
+gdzie $S_p^2$ to łączna wariancja z obu prób. Przy prawdziwości hipotezy zerowej i normalności rozkładów statystyka ma rozkład t-Studenta o $n_1 + n_2 - 2 = 71$ stopniach swobody. Statystyka testowa wyniosła `r liczba(test_t$statistic)`, a wartość p była praktycznie równa 0, co oznacza, że wartości oczekiwane różnią się istotnie. Obszar krytyczny wyznaczony na podstawie rozkładu t-Studenta ma postać $(-\infty; -`r lm(t_teor)`) \cup (`r lm(t_teor)`; +\infty)$, a obliczona statystyka mieści się w nim.
+
+Rozkład zmiennej nie jest jednak normalny, dlatego metodą Monte Carlo wyznaczono empiryczne wartości krytyczne tego testu. Z dopasowanego rozkładu gamma wylosowano 40 i 33 obserwacje, czyli tyle, ile powiatów liczą województwa, i przeprowadzono test równości wartości oczekiwanych, zapisując wartość statystyki. Całość powtórzono 10 000 razy, a z otrzymanego rozkładu statystyki wyznaczono kwantyle rzędu 0,025 i 0,975. Porównano je z wartościami krytycznymi rozkładu t-Studenta dla tych samych rzędów, ponieważ test jest dwustronny.
+
+```{r monte-carlo}
+statystyki <- numeric(10000)
+for (i in 1:10000) {
+  grupa1 <- rgamma(40, shape = ksztalt, rate = tempo)
+  grupa2 <- rgamma(33, shape = ksztalt, rate = tempo)
+  statystyki[i] <- t.test(grupa1, grupa2, var.equal = TRUE)$statistic
+}
+emp <- quantile(statystyki, c(0.025, 0.975))
+teo <- qt(c(0.025, 0.975), 71)
+tibble(`Wartości krytyczne` = c("Empiryczne (Monte Carlo)", "Teoretyczne (t-Studenta, 71 st. swobody)"),
+       `Kwantyl 0,025` = liczba(c(emp[1], teo[1])), `Kwantyl 0,975` = liczba(c(emp[2], teo[2])),
+       `Obszar krytyczny` = c(sprintf("$(-\\infty; %s) \\cup (%s; +\\infty)$", lm(emp[1]), lm(emp[2])),
+                              sprintf("$(-\\infty; %s) \\cup (%s; +\\infty)$", lm(teo[1]), lm(teo[2])))) %>%
+  tabela("Empiryczne i teoretyczne wartości krytyczne testu równości wartości oczekiwanych", escape = FALSE)
+```
+
+Empiryczne wartości krytyczne okazały się bardzo zbliżone do teoretycznych: różnią się od nich o kilka setnych. Oznacza to, że dla prób tej wielkości test t jest odporny na odstępstwo od normalności w postaci rozkładu gamma o takich parametrach. Niewielka asymetria wartości empirycznych (`r liczba(emp[1])` i `r liczba(emp[2])`) wynika z prawostronnej asymetrii rozkładu gamma i różnej liczebności prób.
+
+# Wnioski
+
+Rozkłady badanych zmiennych w większości nie odbiegały istotnie od rozkładu normalnego. Wyjątkiem była liczba przyczep i naczep, dla której test Shapiro-Wilka w obu województwach odrzucił normalność, a dobrym przybliżeniem okazał się rozkład gamma. Empiryczne wartości krytyczne testu równości wartości oczekiwanych, wyznaczone metodą Monte Carlo przy założeniu rozkładu gamma, niemal pokrywały się z wartościami teoretycznymi rozkładu t-Studenta. Statystyka testowa, równa `r liczba(test_t$statistic)`, wpada zarówno do teoretycznego, jak i do empirycznego obszaru krytycznego. Zastąpienie wartości teoretycznych empirycznymi nie zmienia więc wyniku testu: średnia liczba przyczep i naczep na 1000 mieszkańców w województwie mazowieckim jest istotnie wyższa niż w śląskim.

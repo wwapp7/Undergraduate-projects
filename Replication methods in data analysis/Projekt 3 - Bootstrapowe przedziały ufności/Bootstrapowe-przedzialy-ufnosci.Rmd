@@ -1,0 +1,233 @@
+---
+title: "Bootstrapowe przedziały ufności"
+subtitle: "Iloraz wariancji cech powiatów województw mazowieckiego i śląskiego"
+author: "Wiktor Kostera, Filip Regulski, Wiktor Wójcik, Wojciech Kantor"
+date: "Czerwiec 2024"
+output:
+  pdf_document:
+    template: eisvogel
+    latex_engine: xelatex
+    toc: false
+    number_sections: true
+    fig_caption: true
+    pandoc_args: ["--lua-filter=wciecia.lua"]
+mainfont: "Times New Roman"
+sansfont: "Times New Roman"
+header-includes:
+  - \usepackage{polyglossia}
+  - \setdefaultlanguage{polish}
+  - \AtBeginDocument{\renewcommand{\tablename}{Tabela}}
+  - \AtBeginDocument{\renewcommand{\figurename}{Rysunek}}
+  - \usepackage{graphicx}
+  - \usepackage{float}
+  - \usepackage{placeins}
+  - \usepackage{tocloft}
+  - \usepackage{booktabs}
+  - \usepackage{colortbl}
+  - \usepackage{xcolor}
+  - \renewcommand{\cftsecfont}{}
+  - \renewcommand{\cftsecpagefont}{}
+  - \setlength{\cftsubsecindent}{1.5em}
+  - \renewcommand{\cftsecleader}{\cftdotfill{\cftdotsep}}
+  - \renewcommand{\cftsubsecleader}{\cftdotfill{\cftdotsep}}
+  - \setlength{\parskip}{0.6em}
+---
+
+```{=latex}
+\begin{titlepage}
+\centering
+\vspace*{1cm}
+\includegraphics[width=0.22\textwidth]{img/logo_agh.png}
+
+\vspace{1cm}
+{\large AKADEMIA GÓRNICZO–HUTNICZA IM. STANISŁAWA STASZICA W KRAKOWIE}
+
+\vspace{0.5cm}
+{\large WYDZIAŁ ZARZĄDZANIA}
+
+\vspace{1.2cm}
+{\LARGE \textbf{Bootstrapowe przedziały ufności}}
+
+\vspace{0.3cm}
+{\Large Iloraz wariancji cech powiatów województw mazowieckiego i śląskiego}
+
+\vspace{0.5cm}
+{\Large Metody replikacyjne w analizie danych}
+
+\vfill
+\begin{flushleft}
+\Large Autorzy: \hfill \begin{tabular}[t]{@{}r@{}}Wiktor Kostera, Filip Regulski \\ Wiktor Wójcik, Wojciech Kantor\end{tabular} \\[0.3cm]
+\Large Kierunek studiów: \hfill Informatyka i Ekonometria \\[0.3cm]
+\end{flushleft}
+\vfill
+{\textit{\large Kraków, 2024}}
+\end{titlepage}
+
+\clearpage
+\renewcommand{\contentsname}{Spis treści}
+\tableofcontents
+\clearpage
+```
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE, warning = FALSE, message = FALSE,
+                      dev = "cairo_pdf", fig.align = "center", fig.pos = "H",
+                      fig.width = 6.5, fig.height = 3.4)
+options(knitr.kable.NA = "")
+
+library(dplyr)
+library(tidyr)
+library(readxl)
+library(ggplot2)
+library(kableExtra)
+library(scales)
+library(e1071)
+czcionka <- "Times New Roman"
+paleta <- c(mazowieckie = "#1f5f8b", `śląskie` = "#2e8b57")
+akcent <- "#c0392b"
+
+theme_projekt <- function(base_size = 10.5) {
+  theme_minimal(base_size = base_size, base_family = czcionka) +
+    theme(panel.grid.minor = element_blank(),
+          strip.text = element_text(face = "bold"),
+          legend.position = "bottom")
+}
+theme_set(theme_projekt())
+update_geom_defaults("text", list(family = czcionka))
+
+liczba <- function(x, d = 4) formatC(x, format = "f", digits = d, big.mark = " ", decimal.mark = ",")
+pwart <- function(x, d = 4) ifelse(x == 0, "< 0,001", liczba(x, d))
+pklas <- function(x, d = 4) ifelse(x < 0.0001, "< 0,0001", liczba(x, d))
+
+tabela <- function(df, podpis, align = c("l", rep("r", ncol(df) - 1)), ...) {
+  kbl(df, format = "latex", booktabs = TRUE, caption = podpis, linesep = "", align = align, ...) %>%
+    kable_styling(latex_options = c("striped", "hold_position"), stripe_color = "gray!12", font_size = 9)
+}
+
+zmienne <- c(Wypadki = "Liczba wypadków", Samochody = "Liczba samochodów",
+             Przestepstwa = "Liczba przestępstw", Przyczepy = "Liczba przyczep i naczep")
+
+surowe <- read_excel("data/Dane_powiaty.xlsx") %>%
+  transmute(powiat = trimws(`Nazwa powiatu`),
+            wojewodztwo = rep(c("mazowieckie", "śląskie"), c(42, 36)),
+            Wypadki = `Wypadki na 1000 mieszkońców`,
+            Samochody = `Liczb samochdów na 1000 mieszkańców`,
+            Przestepstwa = `Liczba przestępstw stwierdzonych przez policję na 1000 mieszkańców`,
+            Przyczepy = `Liczba przyczep i naczep na 1000 mieszkańców`)
+usuniete <- c("Powiat m. Mysłowice", "Powiat grodziski", "Powiat m. Katowice",
+              "Powiat m. Dąbrowa Górnicza", "Powiat łosicki")
+dane <- surowe %>% filter(!powiat %in% usuniete) %>% as.data.frame()
+mazowieckie <- dane[dane$wojewodztwo == "mazowieckie", ]
+slaskie <- dane[dane$wojewodztwo == "śląskie", ]
+```
+
+# Wstęp
+
+W projekcie wykorzystano te same dane co w projektach poświęconych testom permutacyjnym oraz testom normalności, czyli cechy powiatów województw mazowieckiego i śląskiego (po usunięciu wartości odstających 40 i 33 powiaty):
+
+* liczba wypadków drogowych na 1000 mieszkańców;
+* liczba samochodów osobowych na 1000 mieszkańców;
+* liczba przestępstw stwierdzonych przez Policję na 1000 mieszkańców;
+* liczba przyczep i naczep na 1000 mieszkańców.
+
+Celem projektu było wyznaczenie dla każdej zmiennej przedziału ufności dla ilorazu wariancji w obu województwach (wariancja w województwie mazowieckim podzielona przez wariancję w województwie śląskim). Zastosowano cztery metody oparte na bootstrapie i porównano je z przedziałem ufności wyznaczonym metodą klasyczną, czyli na podstawie rozkładu F (funkcja `var.test`).
+
+Przedział ufności na poziomie ufności $1 - \alpha$ to przedział wyznaczany na podstawie próby w taki sposób, że przy wielokrotnym powtarzaniu losowania prób w idealnych warunkach w $(1 - \alpha) \cdot 100\%$ przypadków pokrywa on prawdziwą wartość szacowanego parametru. W całym projekcie przyjęto $\alpha = 0{,}05$, czyli poziom ufności 95%.
+
+# Metody wyznaczania przedziału ufności
+
+We wszystkich metodach bootstrapowych losowano ze zwracaniem próby bootstrapowe osobno w każdym województwie (40 i 33 powiaty) i dla każdej pary prób obliczano iloraz wariancji $\hat{\theta}_i$. Procedurę powtórzono $B = 1000$ razy. Wartość $\hat{\theta}_0$ oznacza iloraz wariancji obliczony na podstawie pełnych danych, a $S_{\hat{\theta}}$ odchylenie standardowe ilorazów uzyskanych z prób bootstrapowych.
+
+1. **Przedział oparty na przybliżeniu normalnym** zakłada, że rozkład estymatora ilorazu wariancji jest w przybliżeniu normalny:
+$$\left(\hat{\theta}_0 - u_{1-\alpha/2} S_{\hat{\theta}};\ \hat{\theta}_0 + u_{1-\alpha/2} S_{\hat{\theta}}\right),$$
+gdzie $u_{1-\alpha/2}$ to kwantyl rozkładu normalnego standardowego rzędu $1 - \alpha/2$.
+
+2. **Przedział kwantylowy** tworzą kwantyle rozkładu ilorazów wariancji z prób bootstrapowych:
+$$\left(q^*_{\alpha/2};\ q^*_{1-\alpha/2}\right),$$
+gdzie $q^*_{p}$ oznacza kwantyl rzędu $p$ tego rozkładu, czyli dla $\alpha = 0{,}05$ kwantyle rzędu 0,025 i 0,975.
+
+3. **Prosty przedział bootstrapowy** (*basic bootstrap*) powstaje przez odbicie kwantyli rozkładu bootstrapowego względem wartości $\hat{\theta}_0$:
+$$\left(2\hat{\theta}_0 - q^*_{1-\alpha/2};\ 2\hat{\theta}_0 - q^*_{\alpha/2}\right).$$
+
+4. **Przedział studentyzowany** wymaga przeprowadzenia bootstrapu dla każdej próby bootstrapowej („bootstrap dla bootstrapu”, tu 100 powtórzeń), aby wyznaczyć odchylenie standardowe $S_{\hat{\theta}_i}$ ilorazu dla $i$-tej próby. Na tej podstawie oblicza się statystyki studentyzowane:
+$$t^*_i = \frac{\hat{\theta}_i - \hat{\theta}_0}{S_{\hat{\theta}_i}},$$
+a następnie ich kwantyle $t^*_{\alpha/2}$ i $t^*_{1-\alpha/2}$. Przedział ma postać:
+$$\left(\hat{\theta}_0 - t^*_{1-\alpha/2} S_{\hat{\theta}};\ \hat{\theta}_0 - t^*_{\alpha/2} S_{\hat{\theta}}\right).$$
+
+5. **Przedział klasyczny** wyznaczono na podstawie rozkładu F-Snedecora, czyli przy założeniu normalności rozkładu zmiennych w obu województwach.
+
+# Zestawienie wyników
+
+```{r bootstrap}
+set.seed(123)
+bootstrap <- function(zmienna, B = 1000, B_wew = 100) {
+  x0 <- mazowieckie[[zmienna]]
+  y0 <- slaskie[[zmienna]]
+  ilorazy <- numeric(B)
+  sd_i <- numeric(B)
+  for (i in 1:B) {
+    x <- x0[sample(1:40, 40, TRUE)]
+    y <- y0[sample(1:33, 33, TRUE)]
+    ilorazy[i] <- var(x) / var(y)
+    wewnetrzne <- numeric(B_wew)
+    for (j in 1:B_wew) {
+      wewnetrzne[j] <- var(x[sample(1:40, 40, TRUE)]) / var(y[sample(1:33, 33, TRUE)])
+    }
+    sd_i[i] <- sd(wewnetrzne)
+  }
+  theta0 <- var(x0) / var(y0)
+  s <- sd(ilorazy)
+  q <- quantile(ilorazy, c(0.025, 0.975))
+  t <- quantile((ilorazy - theta0) / sd_i, c(0.025, 0.975))
+  klasyczny <- var.test(x0, y0)$conf.int
+  dolna <- unname(c(theta0 - qnorm(0.975) * s, q[1], 2 * theta0 - q[2], theta0 - t[2] * s, klasyczny[1]))
+  gorna <- unname(c(theta0 + qnorm(0.975) * s, q[2], 2 * theta0 - q[1], theta0 - t[1] * s, klasyczny[2]))
+  tibble(zmienna = zmienna, theta0 = theta0, shapiro = shapiro.test(ilorazy)$p.value,
+         metoda = c("Przybliżenie normalne", "Kwantylowy", "Basic bootstrap", "Studentyzowany", "Klasyczny (test F)"),
+         dolna = dolna, gorna = gorna)
+}
+przedzialy <- bind_rows(lapply(names(zmienne), bootstrap)) %>%
+  mutate(zmienna = factor(zmienne[zmienna], levels = zmienne),
+         metoda = factor(metoda, levels = c("Przybliżenie normalne", "Kwantylowy", "Basic bootstrap",
+                                            "Studentyzowany", "Klasyczny (test F)")))
+```
+
+Metoda oparta na przybliżeniu normalnym wymaga, aby rozkład ilorazów wariancji z prób bootstrapowych był w przybliżeniu normalny. Dlatego dla każdej zmiennej przeprowadzono test Shapiro-Wilka na zgodność tego rozkładu z rozkładem normalnym (tabela \ref{tab:shapiro}).
+
+```{r shapiro}
+przedzialy %>% distinct(zmienna, theta0, shapiro) %>%
+  transmute(Zmienna = as.character(zmienna), `Iloraz wariancji` = liczba(theta0),
+            `p (Shapiro-Wilk)` = ifelse(shapiro < 0.0001, "< 0,0001", liczba(shapiro))) %>%
+  tabela("Iloraz wariancji z pełnych danych i wartość p testu Shapiro-Wilka dla rozkładu bootstrapowego")
+```
+
+W żadnym przypadku rozkład bootstrapowy nie był zgodny z rozkładem normalnym, a wartości p były praktycznie równe 0. Iloraz wariancji jest z natury nieujemny i ma rozkład prawostronnie asymetryczny, dlatego założenie normalności nie jest tu spełnione. Mimo to przedział oparty na przybliżeniu normalnym przedstawiono w zestawieniu (tabela \ref{tab:przedzialy}, rysunek \ref{fig:przedzialy-wykres}), aby pokazać różnice wynikające z zastosowanej metody.
+
+```{r przedzialy}
+przedzialy %>%
+  mutate(p = paste0("(", liczba(dolna, 2), "; ", liczba(gorna, 2), ")")) %>%
+  select(metoda, zmienna, p) %>%
+  pivot_wider(names_from = zmienna, values_from = p) %>%
+  rename(`Przedział` = metoda) %>%
+  tabela("Przedziały ufności dla ilorazu wariancji na poziomie ufności 95\\%")
+```
+
+```{r przedzialy-wykres, fig.cap="Przedziały ufności dla ilorazu wariancji wyznaczone różnymi metodami (linia przerywana – iloraz wariancji z pełnych danych)", fig.height=4.6}
+ggplot(przedzialy, aes(metoda, ymin = dolna, ymax = gorna, colour = metoda == "Klasyczny (test F)")) +
+  geom_hline(aes(yintercept = theta0), linetype = "dashed", colour = "grey50") +
+  geom_errorbar(width = 0.25, linewidth = 1, show.legend = FALSE) +
+  scale_colour_manual(values = c(`FALSE` = paleta[["mazowieckie"]], `TRUE` = akcent)) +
+  facet_wrap(~ zmienna, scales = "free_y") +
+  labs(x = NULL, y = "Iloraz wariancji") +
+  theme(axis.text.x = element_text(angle = 30, hjust = 1, size = 8.5))
+odl <- przedzialy %>% group_by(zmienna) %>%
+  mutate(odl = abs(dolna - dolna[metoda == "Klasyczny (test F)"]) + abs(gorna - gorna[metoda == "Klasyczny (test F)"])) %>%
+  filter(metoda != "Klasyczny (test F)") %>% slice_min(odl, n = 1) %>% ungroup()
+ujemne <- przedzialy %>% filter(dolna < 0)
+```
+
+# Wnioski końcowe
+
+Przedziały wyznaczone różnymi metodami wyraźnie się od siebie różnią. Do przedziału klasycznego najbardziej zbliżone są przedziały kwantylowe i studentyzowane. Przedział kwantylowy był najbliższy klasycznemu dla `r sum(odl$metoda == "Kwantylowy")`, a studentyzowany dla `r sum(odl$metoda == "Studentyzowany")` z czterech zmiennych. Przedziały te uwzględniają asymetrię rozkładu ilorazu wariancji: są przesunięte w prawo względem wartości $\hat{\theta}_0$, podobnie jak przedział klasyczny oparty na rozkładzie F.
+
+Najbardziej odmienne wyniki dał prosty przedział bootstrapowy, a w dalszej kolejności przedział oparty na przybliżeniu normalnym. Obie metody zakładają w praktyce symetrię rozkładu estymatora: przedział basic odbija prawostronną asymetrię rozkładu bootstrapowego w lewą stronę, a przybliżenie normalne ją pomija. W efekcie obie przesuwają przedział w lewo. `r if (nrow(ujemne) > 0) paste0("Dla zmiennej ", tolower(paste(unique(ujemne$zmienna), collapse = ", ")), " dolna granica przedziału basic jest nawet ujemna, co dla ilorazu wariancji, przyjmującego wyłącznie wartości dodatnie, jest niemożliwe. ") else ""`Przy wyznaczaniu przedziałów ufności dla parametrów o asymetrycznym rozkładzie estymatora, takich jak iloraz wariancji, lepiej sprawdzają się więc metody kwantylowa i studentyzowana.

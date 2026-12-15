@@ -1,0 +1,324 @@
+---
+title: "Testy permutacyjne"
+subtitle: "Porównanie powiatów województw mazowieckiego i śląskiego"
+author: "Wiktor Kostera, Filip Regulski, Wiktor Wójcik, Wojciech Kantor"
+date: "Maj 2024"
+output:
+  pdf_document:
+    template: eisvogel
+    latex_engine: xelatex
+    toc: false
+    number_sections: true
+    fig_caption: true
+    pandoc_args: ["--lua-filter=wciecia.lua"]
+mainfont: "Times New Roman"
+sansfont: "Times New Roman"
+header-includes:
+  - \usepackage{polyglossia}
+  - \setdefaultlanguage{polish}
+  - \AtBeginDocument{\renewcommand{\tablename}{Tabela}}
+  - \AtBeginDocument{\renewcommand{\figurename}{Rysunek}}
+  - \usepackage{graphicx}
+  - \usepackage{float}
+  - \usepackage{placeins}
+  - \usepackage{tocloft}
+  - \usepackage{booktabs}
+  - \usepackage{colortbl}
+  - \usepackage{xcolor}
+  - \renewcommand{\cftsecfont}{}
+  - \renewcommand{\cftsecpagefont}{}
+  - \setlength{\cftsubsecindent}{1.5em}
+  - \renewcommand{\cftsecleader}{\cftdotfill{\cftdotsep}}
+  - \renewcommand{\cftsubsecleader}{\cftdotfill{\cftdotsep}}
+  - \setlength{\parskip}{0.6em}
+---
+
+```{=latex}
+\begin{titlepage}
+\centering
+\vspace*{1cm}
+\includegraphics[width=0.22\textwidth]{img/logo_agh.png}
+
+\vspace{1cm}
+{\large AKADEMIA GÓRNICZO–HUTNICZA IM. STANISŁAWA STASZICA W KRAKOWIE}
+
+\vspace{0.5cm}
+{\large WYDZIAŁ ZARZĄDZANIA}
+
+\vspace{1.2cm}
+{\LARGE \textbf{Testy permutacyjne}}
+
+\vspace{0.3cm}
+{\Large Porównanie powiatów województw mazowieckiego i śląskiego}
+
+\vspace{0.5cm}
+{\Large Metody replikacyjne w analizie danych}
+
+\vfill
+\begin{flushleft}
+\Large Autorzy: \hfill \begin{tabular}[t]{@{}r@{}}Wiktor Kostera, Filip Regulski \\ Wiktor Wójcik, Wojciech Kantor\end{tabular} \\[0.3cm]
+\Large Kierunek studiów: \hfill Informatyka i Ekonometria \\[0.3cm]
+\end{flushleft}
+\vfill
+{\textit{\large Kraków, 2024}}
+\end{titlepage}
+
+\clearpage
+\renewcommand{\contentsname}{Spis treści}
+\tableofcontents
+\clearpage
+```
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE, warning = FALSE, message = FALSE,
+                      dev = "cairo_pdf", fig.align = "center", fig.pos = "H",
+                      fig.width = 6.5, fig.height = 3.4)
+options(knitr.kable.NA = "")
+
+library(dplyr)
+library(tidyr)
+library(readxl)
+library(ggplot2)
+library(kableExtra)
+library(scales)
+library(e1071)
+czcionka <- "Times New Roman"
+paleta <- c(mazowieckie = "#1f5f8b", `śląskie` = "#2e8b57")
+akcent <- "#c0392b"
+
+theme_projekt <- function(base_size = 10.5) {
+  theme_minimal(base_size = base_size, base_family = czcionka) +
+    theme(panel.grid.minor = element_blank(),
+          strip.text = element_text(face = "bold"),
+          legend.position = "bottom")
+}
+theme_set(theme_projekt())
+update_geom_defaults("text", list(family = czcionka))
+
+liczba <- function(x, d = 4) formatC(x, format = "f", digits = d, big.mark = " ", decimal.mark = ",")
+pwart <- function(x, d = 4) ifelse(x == 0, "< 0,001", liczba(x, d))
+pklas <- function(x, d = 4) ifelse(x < 0.0001, "< 0,0001", liczba(x, d))
+
+tabela <- function(df, podpis, align = c("l", rep("r", ncol(df) - 1)), ...) {
+  kbl(df, format = "latex", booktabs = TRUE, caption = podpis, linesep = "", align = align, ...) %>%
+    kable_styling(latex_options = c("striped", "hold_position"), stripe_color = "gray!12", font_size = 9)
+}
+
+zmienne <- c(Wypadki = "Liczba wypadków", Samochody = "Liczba samochodów",
+             Przestepstwa = "Liczba przestępstw", Przyczepy = "Liczba przyczep i naczep")
+
+surowe <- read_excel("data/Dane_powiaty.xlsx") %>%
+  transmute(powiat = trimws(`Nazwa powiatu`),
+            wojewodztwo = rep(c("mazowieckie", "śląskie"), c(42, 36)),
+            Wypadki = `Wypadki na 1000 mieszkońców`,
+            Samochody = `Liczb samochdów na 1000 mieszkańców`,
+            Przestepstwa = `Liczba przestępstw stwierdzonych przez policję na 1000 mieszkańców`,
+            Przyczepy = `Liczba przyczep i naczep na 1000 mieszkańców`)
+usuniete <- c("Powiat m. Mysłowice", "Powiat grodziski", "Powiat m. Katowice",
+              "Powiat m. Dąbrowa Górnicza", "Powiat łosicki")
+dane <- surowe %>% filter(!powiat %in% usuniete) %>% as.data.frame()
+mazowieckie <- dane[dane$wojewodztwo == "mazowieckie", ]
+slaskie <- dane[dane$wojewodztwo == "śląskie", ]
+```
+
+# Wstęp
+
+Celem projektu było przeprowadzenie testów permutacyjnych i porównanie ich wyników z wynikami klasycznych testów statystycznych. Z Banku Danych Lokalnych GUS pobrano dane opisujące cztery cechy powiatów z dwóch województw: mazowieckiego (42 powiaty) i śląskiego (36 powiatów). Zestaw danych składa się z następujących zmiennych:
+
+* liczba wypadków drogowych na 1000 mieszkańców;
+* liczba samochodów osobowych na 1000 mieszkańców;
+* liczba przestępstw stwierdzonych przez Policję na 1000 mieszkańców;
+* liczba przyczep i naczep na 1000 mieszkańców.
+
+Badanie składało się z dwóch części:
+
+* przeprowadzenia dla każdej zmiennej testów permutacyjnych porównujących wartości oczekiwane, wariancje, skośności i kurtozy w obu województwach oraz zestawienia ich z wynikami testów klasycznych;
+* zbadania za pomocą testów permutacyjnych istotności korelacji liniowej dla każdej pary cech, osobno w każdym województwie, i zestawienia wyników z klasycznym testem istotności współczynnika korelacji.
+
+W całym projekcie przyjęto poziom istotności $\alpha = 0{,}05$.
+
+# Dane i wartości odstające
+
+Testy permutacyjne są wrażliwe na pojedyncze skrajne obserwacje, dlatego przed analizą sprawdzono wykresy pudełkowe wszystkich zmiennych. Zauważono dwie znaczące wartości odstające: dla liczby przestępstw był to powiat miasto Mysłowice, a dla liczby przyczep i naczep powiat grodziski. Po ich usunięciu, w kolejnym kroku, usunięto także powiaty miasto Katowice i miasto Dąbrowa Górnicza (liczba przestępstw) oraz powiat łosicki (liczba przyczep i naczep). Na tym zakończono czyszczenie danych, chociaż reguła 1,5 rozstępu międzykwartylowego wskazywała jeszcze pojedyncze powiaty śląskie. Ostatecznie do analizy wykorzystano 40 powiatów województwa mazowieckiego i 33 powiaty województwa śląskiego.
+
+```{r odstajace, fig.cap="Wykresy pudełkowe zmiennych z wartościami odstającymi przed usunięciem i po usunięciu wybranych powiatów", fig.height=3.6}
+bind_rows(surowe %>% mutate(etap = "Przed usunięciem (78 powiatów)"),
+          dane %>% mutate(etap = "Po usunięciu (73 powiaty)")) %>%
+  select(etap, Przestepstwa, Przyczepy) %>%
+  pivot_longer(-etap, names_to = "zmienna", values_to = "wartosc") %>%
+  mutate(etap = factor(etap, levels = c("Przed usunięciem (78 powiatów)", "Po usunięciu (73 powiaty)")),
+         zmienna = factor(zmienne[zmienna], levels = zmienne[c("Przestepstwa", "Przyczepy")])) %>%
+  ggplot(aes(zmienna, wartosc)) +
+  geom_boxplot(fill = "#d6e4f0", colour = paleta[["mazowieckie"]], outlier.colour = akcent, width = 0.55) +
+  facet_wrap(~ etap, scales = "free_y") +
+  labs(x = NULL, y = "Wartość na 1000 mieszkańców")
+```
+
+# Porównanie rozkładów w województwach
+
+## Statystyki opisowe
+
+Dla każdej zmiennej wyznaczono podstawowe statystyki opisowe w podziale na województwa (tabela \ref{tab:opisowe}). Kurtozę wyznaczono względem rozkładu normalnego, czyli dla rozkładu normalnego wynosi ona 0.
+
+```{r opisowe}
+opis <- dane %>%
+  pivot_longer(names(zmienne), names_to = "zmienna", values_to = "x") %>%
+  group_by(zmienna, wojewodztwo) %>%
+  summarise(`Średnia` = mean(x), `Odchylenie standardowe` = sd(x), `Skośność` = skewness(x),
+            `Kurtoza` = kurtosis(x), .groups = "drop") %>%
+  pivot_longer(c(`Średnia`, `Odchylenie standardowe`, `Skośność`, `Kurtoza`), names_to = "Statystyka") %>%
+  pivot_wider(names_from = wojewodztwo, values_from = value) %>%
+  mutate(zmienna = factor(zmienna, levels = names(zmienne)),
+         Statystyka = factor(Statystyka, levels = c("Średnia", "Odchylenie standardowe", "Skośność", "Kurtoza"))) %>%
+  arrange(zmienna, Statystyka)
+opis %>%
+  transmute(Statystyka = as.character(Statystyka), `Śląskie` = liczba(`śląskie`), Mazowieckie = liczba(mazowieckie)) %>%
+  tabela("Statystyki opisowe zmiennych w podziale na województwa") %>%
+  pack_rows(index = setNames(rep(4, 4), paste(zmienne, "na 1000 mieszkańców")))
+```
+
+Już na podstawie samych statystyk opisowych widać znaczne różnice między województwami. Średnia liczba wypadków w województwie mazowieckim stanowi ok. 150% średniej dla województwa śląskiego, a średnia liczba przyczep i naczep jest w nim ponad dwukrotnie wyższa. Podobnie jest w przypadku zmienności: odchylenie standardowe liczby przyczep i naczep w województwie mazowieckim jest niemal dwukrotnie większe niż w śląskim. Wyjątkiem jest liczba przestępstw, której zmienność jest większa w województwie śląskim.
+
+## Metodyka testów
+
+Wartości oczekiwane porównano testem t (w wersji Welcha, niewymagającej równości wariancji), a wariancje testem F. Hipotezy i statystyki testowe miały postać:
+$$H_0: m_1 = m_2, \qquad H_1: m_1 \neq m_2, \qquad t = \frac{\bar{X}_1 - \bar{X}_2}{\sqrt{\frac{S_1^2}{n_1} + \frac{S_2^2}{n_2}}},$$
+$$H_0: \sigma_1^2 = \sigma_2^2, \qquad H_1: \sigma_1^2 \neq \sigma_2^2, \qquad F = \frac{S_1^2}{S_2^2}.$$
+
+Dla skośności i kurtozy nie ma powszechnie stosowanych testów klasycznych, dlatego przyjęto analogiczne hipotezy (wartości w obu grupach są równe wobec alternatywy, że się różnią). Statystyką testową dla skośności była wartość bezwzględna różnicy skośności w grupach, a dla kurtozy wartość bezwzględna ilorazu kurtoz.
+
+W teście permutacyjnym 1000 razy losowo dzielono 73 powiaty na dwie grupy liczące 40 i 33 powiaty, czyli zachowano liczebności obu województw. Dla każdego podziału obliczano statystyki testowe i zliczano przypadki, w których były one bardziej skrajne niż statystyki uzyskane dla rzeczywistego podziału na województwa. Dla testu t i różnicy skośności oznaczało to większą wartość bezwzględną statystyki, a dla testu F i ilorazu kurtoz iloraz bardziej oddalony od 1 w którąkolwiek stronę, czyli większy od rzeczywistego lub mniejszy od jego odwrotności. Wartość p otrzymano, dzieląc liczbę takich przypadków przez liczbę permutacji. Wartość p powyżej 0,05 oznacza brak podstaw do odrzucenia hipotezy zerowej, a wartość nie większa od 0,05 jej odrzucenie, czyli istotną różnicę między województwami.
+
+## Wyniki
+
+```{r permutacje}
+set.seed(123)
+permutacje <- function(dane, zmienna, n_permutacje = 1000) {
+  a <- dane[1:40, zmienna]
+  b <- dane[41:73, zmienna]
+  t_rzecz <- abs(t.test(a, b)$statistic)
+  f_rzecz <- var.test(a, b)$statistic
+  skosnosc_rzecz <- abs(skewness(a) - skewness(b))
+  kurtoza_rzecz <- abs(kurtosis(a) / kurtosis(b))
+  licznik <- c(srednia = 0, wariancja = 0, skosnosc = 0, kurtoza = 0)
+
+  for (i in 1:n_permutacje) {
+    indeksy <- sample(1:73, 40)
+    pozostale <- setdiff(1:73, indeksy)
+    x <- dane[indeksy, zmienna]
+    y <- dane[pozostale, zmienna]
+    if (abs(t.test(x, y)$statistic) > t_rzecz) licznik["srednia"] <- licznik["srednia"] + 1
+    f_test <- var.test(x, y)$statistic
+    if (max(f_test, 1 / f_test) > max(f_rzecz, 1 / f_rzecz)) licznik["wariancja"] <- licznik["wariancja"] + 1
+    if (abs(skewness(x) - skewness(y)) > skosnosc_rzecz) licznik["skosnosc"] <- licznik["skosnosc"] + 1
+    k_test <- abs(kurtosis(x) / kurtosis(y))
+    if (max(k_test, 1 / k_test) > max(kurtoza_rzecz, 1 / kurtoza_rzecz)) licznik["kurtoza"] <- licznik["kurtoza"] + 1
+  }
+
+  tibble(zmienna = zmienna,
+         srednia_perm = licznik[["srednia"]] / n_permutacje, srednia_t = t.test(a, b)$p.value,
+         wariancja_perm = licznik[["wariancja"]] / n_permutacje, wariancja_f = var.test(a, b)$p.value,
+         skosnosc_perm = licznik[["skosnosc"]] / n_permutacje, kurtoza_perm = licznik[["kurtoza"]] / n_permutacje)
+}
+wyniki1 <- bind_rows(lapply(names(zmienne), function(z) permutacje(dane, z)))
+wyniki1 %>%
+  transmute(Zmienna = zmienne[zmienna],
+            `Permutacyjny` = pwart(srednia_perm, 3), `Test t` = pklas(srednia_t),
+            `Permutacyjny ` = pwart(wariancja_perm, 3), `Test F` = pklas(wariancja_f),
+            `Skośność` = pwart(skosnosc_perm, 3), `Kurtoza` = pwart(kurtoza_perm, 3)) %>%
+  tabela("Wartości p testów permutacyjnych i klasycznych") %>%
+  add_header_above(c(" " = 1, "Wartość oczekiwana" = 2, "Wariancja" = 2, "Test permutacyjny" = 2))
+w1 <- function(z, k) wyniki1[[k]][wyniki1$zmienna == z]
+```
+
+Wyniki wszystkich testów zestawiono w tabeli \ref{tab:permutacje}. Wartość „< 0,001” oznacza, że w żadnej z 1000 permutacji statystyka nie była bardziej skrajna od rzeczywistej.
+
+Dla **liczby wypadków** zarówno test permutacyjny, jak i klasyczny wskazują, że średnie i wariancje w obu województwach różnią się istotnie (wartości p bliskie 0). W `r liczba(100 * w1("Wypadki", "skosnosc_perm"), 0)`% permutacji różnica skośności była większa od rzeczywistej, a iloraz kurtoz był bardziej skrajny od rzeczywistego w `r liczba(100 * w1("Wypadki", "kurtoza_perm"), 0)`% permutacji. Nie ma więc podstaw do odrzucenia hipotezy, że skośności i kurtozy w obu województwach są równe.
+
+Dla **liczby samochodów** ponownie oba rodzaje testów wskazują na istotne różnice średnich i wariancji. Wartości p dla skośności (`r liczba(w1("Samochody", "skosnosc_perm"), 3)`) i kurtozy (`r liczba(w1("Samochody", "kurtoza_perm"), 3)`) przekraczają poziom istotności, więc te charakterystyki nie różnią się istotnie.
+
+Dla **liczby przestępstw** średnie różnią się istotnie w obu testach. W przypadku wariancji test permutacyjny daje wartość p równą `r liczba(w1("Przestepstwa", "wariancja_perm"), 3)`, nieznacznie powyżej poziomu istotności, a klasyczny test F `r liczba(w1("Przestepstwa", "wariancja_f"))`, nieznacznie poniżej. Oba wyniki leżą blisko granicy decyzji, a test F zakłada normalność rozkładu, której test permutacyjny nie wymaga, dlatego różnicę wariancji należy uznać co najwyżej za słabo istotną. Statystyki dla skośności i kurtozy w ponad 60% permutacji były bardziej skrajne od rzeczywistych, więc te charakterystyki nie różnią się istotnie.
+
+Dla **liczby przyczep i naczep** wartości p dla średnich i wariancji są bliskie 0 bez względu na zastosowany test, co wskazuje na istotne różnice między województwami. Skośność i kurtoza nie różnią się istotnie.
+
+## Wnioski
+
+Testy permutacyjne dały wyniki zgodne z testami klasycznymi. Średnie wszystkich zmiennych różnią się istotnie między województwami. Wariancje różnią się istotnie dla wszystkich zmiennych poza liczbą przestępstw, dla której wynik leży na granicy istotności. Skośność i kurtoza nie różnią się istotnie w żadnym przypadku. Wyniki testów są zgodne z intuicją wynikającą ze statystyk opisowych: duże różnice średnich i odchyleń standardowych, sięgające w niektórych przypadkach połowy lub całości wartości dla drugiego województwa, przełożyły się na bardzo małe wartości p.
+
+# Istotność korelacji
+
+W drugiej części projektu zbadano istotność korelacji liniowej między zmiennymi, osobno dla każdego województwa. Wykorzystano klasyczny test istotności współczynnika korelacji Pearsona (funkcja `cor.test`) oraz test permutacyjny:
+$$H_0: \rho = 0, \qquad H_1: \rho \neq 0, \qquad t = \frac{r}{\sqrt{1 - r^2}}\sqrt{n - 2}.$$
+
+W teście permutacyjnym 1000 razy losowo permutowano wartości jednej ze zmiennych, co niszczy ewentualny związek między zmiennymi przy zachowaniu ich rozkładów. Dla każdej permutacji obliczano współczynnik korelacji, a wartość p wyznaczono jako odsetek permutacji, w których wartość bezwzględna współczynnika korelacji była większa od wartości bezwzględnej korelacji rzeczywistej. Wylosowane korelacje zachowano, aby na wykresach pokazać ich rozkład na tle wartości rzeczywistej.
+
+```{r korelacje}
+korelacje <- function(dane, n_permutacje = 1000) {
+  bind_rows(lapply(combn(names(zmienne), 2, simplify = FALSE), function(para) {
+    korelacja <- cor(dane[, para[1]], dane[, para[2]])
+    losowe <- numeric(n_permutacje)
+    for (i in 1:n_permutacje) {
+      losowe[i] <- cor(dane[, para[1]], dane[sample(1:nrow(dane), nrow(dane)), para[2]])
+    }
+    p_klasyczny <- cor.test(dane[, para[1]], dane[, para[2]])$p.value
+    tibble(para = paste(zmienne[para[1]], "vs", zmienne[para[2]]), korelacja = korelacja,
+           p_perm = mean(abs(losowe) > abs(korelacja)), p_klasyczny = p_klasyczny,
+           losowe = list(losowe))
+  }))
+}
+kor_maz <- korelacje(mazowieckie)
+kor_sl <- korelacje(slaskie)
+
+tabela_kor <- function(k, woj) {
+  k %>% transmute(`Para zmiennych` = para, `Korelacja` = liczba(korelacja, 2),
+                  `p (permutacyjny)` = pwart(p_perm, 3), `p (cor.test)` = pklas(p_klasyczny)) %>%
+    tabela(paste("Istotność korelacji między zmiennymi – województwo", woj))
+}
+wykres_kor <- function(k) {
+  k %>% select(para, korelacja, losowe) %>% unnest(losowe) %>%
+    mutate(para = factor(para, levels = unique(para))) %>%
+    ggplot(aes(losowe)) +
+    geom_histogram(bins = 30, fill = "#d6e4f0", colour = "#1f5f8b", linewidth = 0.2) +
+    geom_vline(data = k %>% mutate(para = factor(para, levels = unique(k$para))),
+               aes(xintercept = korelacja), colour = akcent, linetype = "dashed", linewidth = 0.8) +
+    facet_wrap(~ para, ncol = 2, labeller = label_wrap_gen(45)) +
+    labs(x = "Współczynnik korelacji w permutacjach", y = "Liczba permutacji") +
+    theme(strip.text = element_text(size = 8.5))
+}
+```
+
+## Województwo mazowieckie
+
+```{r kor-maz-tab}
+tabela_kor(kor_maz, "mazowieckie")
+```
+
+Dla województwa mazowieckiego wyniki testów permutacyjnych pokrywają się z wynikami klasycznego testu istotności współczynnika korelacji. Istotne okazały się dwie korelacje: między liczbą samochodów a liczbą przyczep i naczep ($r$ = `r liczba(kor_maz$korelacja[5], 2)`) oraz między liczbą wypadków a liczbą samochodów ($r$ = `r liczba(kor_maz$korelacja[1], 2)`). W tym drugim przypadku oba testy dają wartości p bliskie poziomowi istotności (`r liczba(kor_maz$p_perm[1], 3)` i `r liczba(kor_maz$p_klasyczny[1], 4)`). Pozostałe korelacje, o wartościach bezwzględnych nieprzekraczających 0,25, są nieistotne.
+
+```{r kor-maz-wykres, fig.cap="Rozkład korelacji w permutacjach na tle korelacji rzeczywistej (linia przerywana) – województwo mazowieckie", fig.height=5.6}
+wykres_kor(kor_maz)
+```
+
+Gdy korelacja została uznana za nieistotną, jej rzeczywista wartość leży wewnątrz rozkładu korelacji uzyskanych w permutacjach. Gdy korelacja jest istotna, jej wartość leży daleko w ogonie tego rozkładu lub całkowicie poza nim.
+
+## Województwo śląskie
+
+```{r kor-sl-tab}
+tabela_kor(kor_sl, "śląskie")
+```
+
+Również dla województwa śląskiego wyniki obu testów są ze sobą zgodne. Istotne okazały się korelacje między liczbą samochodów a liczbą przyczep i naczep ($r$ = `r liczba(kor_sl$korelacja[5], 2)`) oraz ujemna korelacja między liczbą przestępstw a liczbą przyczep i naczep ($r$ = `r liczba(kor_sl$korelacja[6], 2)`). Korelacje liczby wypadków z liczbą samochodów ($r$ = `r liczba(kor_sl$korelacja[1], 2)`) oraz liczby samochodów z liczbą przestępstw ($r$ = `r liczba(kor_sl$korelacja[4], 2)`) mają wartości p z przedziału 0,05–0,10 w obu testach, więc przy przyjętym poziomie istotności nie można ich uznać za istotne. Mniejsza liczba powiatów niż w województwie mazowieckim sprawia, że korelacje tej samej wielkości trudniej uznać za istotne.
+
+```{r kor-sl-wykres, fig.cap="Rozkład korelacji w permutacjach na tle korelacji rzeczywistej (linia przerywana) – województwo śląskie", fig.height=5.6}
+wykres_kor(kor_sl)
+```
+
+Podobnie jak w województwie mazowieckim, korelacje istotne leżą w skrajnych częściach rozkładów permutacyjnych lub poza nimi, przy czym dotyczy to zarówno korelacji dodatnich, jak i ujemnych.
+
+## Wnioski
+
+W obu województwach testy permutacyjne i klasyczny test istotności współczynnika korelacji prowadzą do tych samych decyzji, a uzyskane wartości p są do siebie bardzo zbliżone. W obu województwach istotna jest silna, dodatnia korelacja między liczbą samochodów a liczbą przyczep i naczep. Pozostałe istotne korelacje różnią się między województwami: w mazowieckim jest to dodatnia korelacja liczby wypadków z liczbą samochodów, a w śląskim ujemna korelacja liczby przestępstw z liczbą przyczep i naczep.
+
+# Wnioski końcowe
+
+Testy permutacyjne okazały się skutecznym narzędziem analizy danych. W przypadku wartości oczekiwanych i wariancji ich wyniki nie odbiegały znacząco od wyników testów klasycznych, a jedyna rozbieżność decyzji (wariancja liczby przestępstw) dotyczyła wyniku leżącego na granicy poziomu istotności. Testy permutacyjne pozwoliły także porównać skośności i kurtozy, dla których brakuje powszechnie stosowanych testów klasycznych. Również przy badaniu istotności korelacji testy permutacyjne dały wyniki zgodne z klasycznym testem, zarówno dla korelacji dodatnich, jak i ujemnych. Ich zaletą jest to, że nie wymagają założenia o normalności rozkładu badanych zmiennych.
