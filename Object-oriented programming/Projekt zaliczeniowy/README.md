@@ -81,6 +81,10 @@ dotnet test
 - The user interface and the code identifiers are in Polish.
 - The sample data uses the names of real footballers and clubs for fun. All dates, results and statistics are made up.
 
+## Course
+
+Object-oriented programming (Programowanie obiektowe), AGH University of Krakow, Faculty of Management, January 2024
+
 ## Author
 
 Wiktor Wójcik
