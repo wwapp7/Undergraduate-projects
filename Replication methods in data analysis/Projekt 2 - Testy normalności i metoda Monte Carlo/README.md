@@ -1,11 +1,8 @@
 # Normality Tests and the Monte Carlo Method
 
+[View the full PDF report](Testy-normalnosci-i-Monte-Carlo.pdf)
+
 Descriptive statistics and normality tests for four county-level variables from two Polish voivodeships. A gamma distribution is then fitted to the least normal variable, and Monte Carlo simulation is used to find empirical critical values of the two-sample t-test.
-
-**Authors:** Wiktor Kostera, Filip Regulski, Wiktor Wójcik, Wojciech Kantor
-**Course:** Replication Methods in Data Analysis (Metody replikacyjne w analizie danych), AGH University of Krakow, Faculty of Management, June 2024
-
-📄 **Report (Polish):** [Testy-normalnosci-i-Monte-Carlo.pdf](Testy-normalnosci-i-Monte-Carlo.pdf)
 
 ## Data
 
@@ -42,3 +39,11 @@ The report needs R with the packages `rmarkdown`, `knitr`, `dplyr`, `tidyr`, `re
 ```r
 rmarkdown::render("Testy-normalnosci-i-Monte-Carlo.Rmd")
 ```
+
+## Course
+
+Replication Methods in Data Analysis (Metody replikacyjne w analizie danych) AGH University of Krakow, Faculty of Management, June 2024
+
+## Authors
+
+Wiktor Kostera, Filip Regulski, Wiktor Wójcik, Wojciech Kantor
