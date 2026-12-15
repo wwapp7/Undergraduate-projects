@@ -62,7 +62,7 @@ Then open the `.Rmd` file of a project in RStudio and click **Knit**. Details ar
 
 ## Course
 
-Statistical data analysis (Statystyczna analiza danych), AGH University of Krakow, Faculty of Management, October to December 2024
+Statistical data analysis (Statystyczna analiza danych), AGH University of Krakow, Faculty of Management, October-December 2024
 
 ## Author
 
