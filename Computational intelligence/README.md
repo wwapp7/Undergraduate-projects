@@ -19,6 +19,10 @@ Projects completed for the **Computational Intelligence** (*Inteligencja oblicze
 
 Both reports are written in Polish. Each project folder has its own README with details, the folder structure and instructions for running the code.
 
+## Course
+
+Computational Intelligence (Inteligencja obliczeniowa), AGH University of Krakow, Faculty of Management, January 2025
+
 ## Authors
 
 Katarzyna Wróbel, Mateusz Włoczek, Wiktor Wójcik
