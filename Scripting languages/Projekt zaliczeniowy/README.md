@@ -39,6 +39,10 @@ The user interface is in Polish.
 
 [NBP Web API](https://api.nbp.pl/en.html), table A of average exchange rates.
 
+## Course
+
+Scripting languages (Języki skryptowe), AGH University of Krakow, Faculty of Management, June 2023
+
 ## Author
 
 Wiktor Wójcik
