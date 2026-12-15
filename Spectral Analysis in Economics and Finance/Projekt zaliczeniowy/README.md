@@ -45,6 +45,10 @@ rmarkdown::render("Analiza-spektralna.Rmd")
 
 The rendered report is an HTML page with a light and dark mode, collapsible code and a table of contents.
 
+## Course
+
+Spectral Analysis in Economics and Finance (Analiza Spektralna w Ekonomii i Finansach), AGH University of Krakow, Faculty of Management, January 2025
+
 ## Author
 
 Wiktor Wójcik
