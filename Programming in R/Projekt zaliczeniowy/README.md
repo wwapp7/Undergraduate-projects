@@ -75,6 +75,10 @@ shiny::runApp()
 
 Run it from the project folder. In RStudio you can also open `app.R` and click **Run App**.
 
+## Course
+
+Programming in R (Programowanie w R), AGH University of Krakow, Faculty of Management, January 2024
+
 ## Author
 
 Wiktor Wójcik
