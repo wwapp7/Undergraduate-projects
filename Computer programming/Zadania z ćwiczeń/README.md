@@ -51,7 +51,7 @@ The program's messages are in Polish.
 
 ## Course
 
-Computer programming (Programowanie komputerów), AGH University of Krakow, Faculty of Management, January 2023
+Computer programming (Programowanie komputerów), AGH University of Krakow, Faculty of Management, June 2023
 
 ## Author
 
