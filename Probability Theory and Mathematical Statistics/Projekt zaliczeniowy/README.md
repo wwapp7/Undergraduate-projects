@@ -57,6 +57,10 @@ rmarkdown::render("Projekt-RPiSM.Rmd")
 
 Rendering takes about 20 seconds. The report is an HTML page with a light and dark mode, collapsible code and a table of contents. Formulas are rendered as MathML, so they display without an internet connection.
 
+## Course
+
+Probability Theory and Mathematical Statistics (Rachunek prawdopodobieństwa i statystyka matematyczna), AGH University of Krakow, Faculty of Management, January 2024
+
 ## Authors
 
 Wiktor Wójcik
