@@ -1,6 +1,6 @@
 # Handwritten Digit Recognition – Neural Network on MNIST
 
-[View full report](Siec-neuronowa-MNIST.pdf)
+[View the full PDF report](Siec-neuronowa-MNIST.pdf)
 
 A study of how the hyperparameters of a simple feed-forward neural network, written from scratch in NumPy, affect its accuracy in recognising handwritten digits from the MNIST dataset. A total of 576 networks were trained, and their results were analysed in an R Markdown report.
 
