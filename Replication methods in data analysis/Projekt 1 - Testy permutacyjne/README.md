@@ -1,11 +1,8 @@
 # Permutation Tests – Counties of the Masovian and Silesian Voivodeships
 
+[View the full PDF report](Testy-permutacyjne.pdf)
+
 Permutation tests compared with classical statistical tests on county-level data from two Polish voivodeships. The first part compares the distributions of four variables between the voivodeships: means, variances, skewness and kurtosis. The second part tests the significance of linear correlations between the variables within each voivodeship.
-
-**Authors:** Wiktor Kostera, Filip Regulski, Wiktor Wójcik, Wojciech Kantor
-**Course:** Replication Methods in Data Analysis (Metody replikacyjne w analizie danych), AGH University of Krakow, Faculty of Management, May 2024
-
-📄 **Report (Polish):** [Testy-permutacyjne.pdf](Testy-permutacyjne.pdf)
 
 ## Data
 
@@ -46,3 +43,11 @@ The report needs R with the packages `rmarkdown`, `knitr`, `dplyr`, `tidyr`, `re
 ```r
 rmarkdown::render("Testy-permutacyjne.Rmd")
 ```
+
+## Course
+
+Replication Methods in Data Analysis (Metody replikacyjne w analizie danych) AGH University of Krakow, Faculty of Management, May 2024
+
+## Authors
+
+Wiktor Kostera, Filip Regulski, Wiktor Wójcik, Wojciech Kantor
