@@ -49,6 +49,10 @@ Type `0` to go back from the task list, or to quit from the main menu.
 
 The program's messages are in Polish.
 
+## Course
+
+Computer programming (Programowanie komputerów), AGH University of Krakow, Faculty of Management, January 2023
+
 ## Author
 
 Wiktor Wójcik
