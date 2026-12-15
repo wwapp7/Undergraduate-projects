@@ -46,6 +46,10 @@ rmarkdown::render("Testy-dla-dwoch-prob-i-korelacji.Rmd")
 
 All simulations run in about a minute and a half. The rendered report is an HTML page with a light and dark mode, collapsible code and a table of contents.
 
+## Course
+
+Non-parametric methods (Metody nieparametryczne), AGH University of Krakow, Faculty of Management, May 2024
+
 ## Author
 
 Wiktor Wójcik
