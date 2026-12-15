@@ -60,6 +60,10 @@ install.packages(c("readxl", "dplyr", "tidyr", "ggplot2", "ggrepel", "psych", "k
 
 Then open the `.Rmd` file of a project in RStudio and click **Knit**. Details are in each project's README.
 
+## Course
+
+Statistical data analysis (Statystyczna analiza danych), AGH University of Krakow, Faculty of Management, October to December 2024
+
 ## Author
 
 Wiktor Wójcik
