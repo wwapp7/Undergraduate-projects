@@ -20,7 +20,7 @@ All reports are written in Polish. Each project folder has its own README with d
 
 ## Course
 
-Replication Methods in Data Analysis (Metody replikacyjne w analizie danych) course at the AGH University of Krakow, Faculty of Management (Computer Science and Econometrics, 4th semester, May–June 2024)
+Replication Methods in Data Analysis (Metody replikacyjne w analizie danych) AGH University of Krakow, Faculty of Management, May–June 2024
 
 ## Authors
 
