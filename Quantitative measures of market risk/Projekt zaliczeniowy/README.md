@@ -55,6 +55,10 @@ rmarkdown::render("Ilosciowe-miary-ryzyka.Rmd")
 
 The rendered report is an HTML page with a light and dark mode, collapsible code and a table of contents.
 
+## Course
+
+Quantitative measures of market risk (Ilościowe miary ryzyka rynkowego), AGH University of Krakow, Faculty of Management, January 2025
+
 ## Author
 
 Wiktor Wójcik
