@@ -1,11 +1,8 @@
 # Bootstrap Confidence Intervals for the Ratio of Variances
 
+[View the full PDF report](Bootstrapowe-przedzialy-ufnosci.pdf)
+
 Four bootstrap methods for building a confidence interval for the ratio of variances of a variable in two groups, compared with the classical F-based interval. The data are four county-level variables from the Masovian and Silesian voivodeships.
-
-**Authors:** Wiktor Kostera, Filip Regulski, Wiktor Wójcik, Wojciech Kantor
-**Course:** Replication Methods in Data Analysis (Metody replikacyjne w analizie danych), AGH University of Krakow, Faculty of Management, June 2024
-
-📄 **Report (Polish):** [Bootstrapowe-przedzialy-ufnosci.pdf](Bootstrapowe-przedzialy-ufnosci.pdf)
 
 ## Data
 
@@ -53,3 +50,11 @@ The report needs R with the packages `rmarkdown`, `knitr`, `dplyr`, `tidyr`, `re
 ```r
 rmarkdown::render("Bootstrapowe-przedzialy-ufnosci.Rmd")
 ```
+
+## Course
+
+Replication Methods in Data Analysis (Metody replikacyjne w analizie danych) AGH University of Krakow, Faculty of Management, June 2024
+
+## Authors
+
+Wiktor Kostera, Filip Regulski, Wiktor Wójcik, Wojciech Kantor
