@@ -2,8 +2,6 @@
 
 Projects completed for the **Replication Methods in Data Analysis** (*Metody replikacyjne w analizie danych*) course at the AGH University of Krakow, Faculty of Management (Computer Science and Econometrics, 4th semester, May–June 2024).
 
-**Authors:** Wiktor Kostera, Filip Regulski, Wiktor Wójcik, Wojciech Kantor
-
 | Project | Methods | Report |
 |---|---|---|
 | [Projekt 1 - Testy permutacyjne](Projekt%201%20-%20Testy%20permutacyjne) | Permutation tests for comparing two groups (means, variances, skewness, kurtosis) and for the significance of correlations, compared with classical tests | [PDF](Projekt%201%20-%20Testy%20permutacyjne/Testy-permutacyjne.pdf) |
@@ -19,3 +17,11 @@ All three projects use the same data from the Local Data Bank of Statistics Pola
 The projects are written in **R Markdown** (`dplyr`, `ggplot2`, `kableExtra`, `e1071`, `tseries`, `fitdistrplus`) and rendered to PDF with XeLaTeX and the Eisvogel template. Each project folder is self-contained: it holds the data, the `.Rmd` source and the rendered report.
 
 All reports are written in Polish. Each project folder has its own README with details and instructions for rendering the report.
+
+## Course
+
+Replication Methods in Data Analysis (Metody replikacyjne w analizie danych) course at the AGH University of Krakow, Faculty of Management (Computer Science and Econometrics, 4th semester, May–June 2024)
+
+## Authors
+
+Wiktor Kostera, Filip Regulski, Wiktor Wójcik, Wojciech Kantor
