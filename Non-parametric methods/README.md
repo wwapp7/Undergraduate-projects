@@ -50,6 +50,10 @@ install.packages(c("ggplot2", "dplyr", "tidyr", "knitr", "kableExtra",
 
 Then open the `.Rmd` file of a project in RStudio and click **Knit**. The data are generated during rendering, so no data files are needed. Details are in each project's README.
 
+## Course
+
+Non-parametric methods (Metody nieparametryczne), AGH University of Krakow, Faculty of Management, May 2024
+
 ## Author
 
 Wiktor Wójcik
