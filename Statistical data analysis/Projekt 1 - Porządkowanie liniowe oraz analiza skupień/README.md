@@ -49,6 +49,10 @@ rmarkdown::render("Rynki-pracy-w-miastach.Rmd")
 
 The rendered report is an HTML page with a light and dark mode, collapsible code and a table of contents. Formulas are rendered as MathML, so they display without an internet connection.
 
+## Course
+
+Statistical data analysis (Statystyczna analiza danych), AGH University of Krakow, Faculty of Management, October 2024
+
 ## Author
 
 Wiktor Wójcik
