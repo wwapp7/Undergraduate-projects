@@ -2,10 +2,9 @@
 
 # Currency trend checker
 
-<img width="921" height="631" alt="image" src="https://github.com/user-attachments/assets/c05ca3a2-b05d-473d-aaa6-c2fd32cc7492" />
-
-
 A Python desktop app that fetches a currency's last 100 exchange rates from the National Bank of Poland (NBP) API. It plots them and checks whether the currency is in an uptrend or a downtrend against PLN.
+
+<img width="921" height="631" alt="image" src="https://github.com/user-attachments/assets/c05ca3a2-b05d-473d-aaa6-c2fd32cc7492" />
 
 ## How trend detection works
 
