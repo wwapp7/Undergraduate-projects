@@ -14,6 +14,31 @@ A comparison of seven heuristics and metaheuristics for the symmetric Travelling
 | 76 | pr76 | 108 159 |
 | 127 | bier127 | 118 282 |
 
+## Data Sources and Licensing
+
+The benchmark instances originate from
+[TSPLIB](https://comopt.ifi.uni-heidelberg.de/software/TSPLIB95/),
+maintained at Heidelberg University.
+
+The following symmetric TSP instances are used:
+
+- `att48` – 48 cities
+- `pr76` – 76 cities
+- `bier127` – 127 cities
+
+The benchmark distance matrices are not redistributed
+within this repository due to unconfirmed redistribution rights.
+
+Instructions for obtaining and preparing the benchmark
+data are available in the [data directory](data/README.md).
+
+The results stored in `wyniki/` were generated as part
+of the authors' computational experiments.
+
+**Reference:** Reinelt, G. (1991). TSPLIB – A Traveling
+Salesman Problem Library. ORSA Journal on Computing,
+3(4), 376–384.
+
 ## Algorithms
 
 | Algorithm | File | Parameters studied |
