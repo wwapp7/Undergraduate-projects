@@ -1,0 +1,397 @@
+---
+title: "Śledzenie promieni dla powierzchni niejawnych"
+subtitle: "Zastosowanie zrewidowanej arytmetyki afinicznej"
+author: "Kinga Maciasz, Wiktor Wójcik"
+date: "Maj 2025"
+output:
+  pdf_document:
+    template: eisvogel
+    latex_engine: xelatex
+    toc: false
+    number_sections: true
+    fig_caption: true
+    pandoc_args: ["--lua-filter=wciecia.lua"]
+mainfont: "Times New Roman"
+sansfont: "Times New Roman"
+header-includes:
+  - \usepackage{polyglossia}
+  - \setdefaultlanguage{polish}
+  - \AtBeginDocument{\renewcommand{\tablename}{Tabela}}
+  - \AtBeginDocument{\renewcommand{\figurename}{Rysunek}}
+  - \usepackage{graphicx}
+  - \usepackage{float}
+  - \usepackage{placeins}
+  - \usepackage{tocloft}
+  - \usepackage{booktabs}
+  - \usepackage{colortbl}
+  - \usepackage{xcolor}
+  - \usepackage{amsmath}
+  - \renewcommand{\cftsecfont}{}
+  - \renewcommand{\cftsecpagefont}{}
+  - \setlength{\cftsubsecindent}{1.5em}
+  - \renewcommand{\cftsecleader}{\cftdotfill{\cftdotsep}}
+  - \renewcommand{\cftsubsecleader}{\cftdotfill{\cftdotsep}}
+  - \setlength{\parskip}{0.6em}
+---
+
+```{=latex}
+\begin{titlepage}
+\centering
+\vspace*{1cm}
+\includegraphics[width=0.22\textwidth]{img/logo_agh.png}
+
+\vspace{1cm}
+{\large AKADEMIA GÓRNICZO–HUTNICZA IM. STANISŁAWA STASZICA W KRAKOWIE}
+
+\vspace{0.5cm}
+{\large WYDZIAŁ ZARZĄDZANIA}
+
+\vspace{1.2cm}
+{\LARGE \textbf{Śledzenie promieni dla powierzchni niejawnych}}
+
+\vspace{0.3cm}
+{\Large Zastosowanie zrewidowanej arytmetyki afinicznej}
+
+\vspace{0.5cm}
+{\Large Modelowanie niepewności}
+
+\vfill
+\begin{flushleft}
+\Large Autorzy: \hfill Kinga Maciasz, Wiktor Wójcik \\[0.3cm]
+\Large Kierunek studiów: \hfill Informatyka i Ekonometria \\[0.3cm]
+\end{flushleft}
+\vfill
+{\textit{\large Kraków, 2025}}
+\end{titlepage}
+
+\clearpage
+\renewcommand{\contentsname}{Spis treści}
+\tableofcontents
+\clearpage
+```
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE, warning = FALSE, message = FALSE,
+                      dev = "cairo_pdf", fig.align = "center", fig.pos = "H",
+                      fig.width = 6.5, fig.height = 3.2)
+options(knitr.kable.NA = "")
+
+library(dplyr)
+library(tidyr)
+library(ggplot2)
+library(kableExtra)
+
+czcionka <- "Times New Roman"
+paleta <- c(I = "#1f5f8b", II = "#c0392b", III = "#e6a23c")
+
+theme_projekt <- function(base_size = 10.5) {
+  theme_minimal(base_size = base_size, base_family = czcionka) +
+    theme(panel.grid.minor = element_blank(),
+          strip.text = element_text(face = "bold"),
+          legend.position = "bottom")
+}
+theme_set(theme_projekt())
+update_geom_defaults("text", list(family = czcionka))
+
+liczba <- function(x, d = 2) formatC(x, format = "f", digits = d, big.mark = " ", decimal.mark = ",")
+naukowa <- function(x) {
+  if (x == 0) return("0")
+  w <- floor(log10(abs(x)))
+  paste0("$", sub("\\.", "{,}", formatC(x / 10^w, format = "f", digits = 1)), " \\cdot 10^{", w, "}$")
+}
+
+tabela <- function(df, podpis, align = c("l", rep("r", ncol(df) - 1)), ...) {
+  kbl(df, format = "latex", booktabs = TRUE, caption = podpis, linesep = "", align = align,
+      escape = FALSE, ...) %>%
+    kable_styling(latex_options = c("striped", "HOLD_position"), stripe_color = "gray!12", font_size = 9)
+}
+
+nazwy <- c(sfera = "Sfera", torus = "Torus", tanglecube = "Tanglecube")
+test <- read.csv("wyniki/test_sfera.csv")
+render <- read.csv("wyniki/renderowanie.csv", check.names = FALSE) %>%
+  mutate(powierzchnia = factor(nazwy[powierzchnia], levels = nazwy),
+         na_piksel = ewaluacje_funkcji / piksele)
+wiersz <- function(p, a) render[render$powierzchnia == nazwy[p] & render$algorytm == a, ]
+krotnosc <- function(p, a, b = "I") wiersz(p, a)$ewaluacje_funkcji / wiersz(p, b)$ewaluacje_funkcji
+```
+
+# Wstęp
+
+Celem pracy jest przedstawienie i porównanie metod śledzenia promieni (*ray tracing*) dla powierzchni zadanych niejawnie, opartych na zrewidowanej arytmetyce afinicznej. Powierzchnie tego typu, definiowane proceduralnie jako zbiory poziomicowe funkcji trzech zmiennych, mają często złożoną strukturę i dużą zmienność lokalnych cech, co utrudnia ich dokładne i wydajne przetwarzanie. Podstawą pracy jest metoda zaproponowana przez Fryazinova, Paskę i Comninosa (2009), w której arytmetyka afiniczna służy do niezawodnego wykluczania fragmentów promienia niezawierających punktów przecięcia z powierzchnią.
+
+W pracy omówiono podstawy arytmetyki afinicznej i jej zrewidowanej wersji, ze szczególnym uwzględnieniem operacji na formach afinicznych. Następnie opisano trzy algorytmy wyznaczania pierwszego punktu przecięcia promienia z powierzchnią: podstawowy algorytm rekurencyjny, algorytm z eliminacją komórek przestrzeni oraz iteracyjny wariant przeznaczony dla procesorów graficznych. Wszystkie trzy zaimplementowano w języku Python, sprawdzono ich poprawność względem rozwiązania analitycznego dla sfery i porównano na przykładzie renderowania trzech powierzchni.
+
+# Podstawy teoretyczne
+
+## Arytmetyka afiniczna
+
+Arytmetyka afiniczna jest metodą numeryczną, która, w przeciwieństwie do klasycznej arytmetyki przedziałowej, śledzi nie tylko zakres niepewności wielkości, lecz także korelacje między nimi. Dzięki temu daje zwykle znacznie węższe oszacowania wartości funkcji na przedziałach. Każda wielkość $x$ jest w niej reprezentowana przez formę afiniczną $\hat{x}$, czyli wielomian pierwszego stopnia postaci
+$$
+\hat{x} = x_0 + x_1\varepsilon_1 + x_2\varepsilon_2 + \dots + x_n\varepsilon_n,
+$$
+gdzie $x_0$ jest wartością centralną formy, $x_i$ odchyleniami cząstkowymi, a $\varepsilon_i \in [-1, 1]$ niezależnymi symbolami szumu reprezentującymi źródła niepewności. Źródła te mogą być zewnętrzne, wynikające z niepewności danych wejściowych, lub wewnętrzne, wynikające z błędów zaokrągleń i przybliżeń w obliczeniach (Stolfi i de Figueiredo, 2003).
+
+Każda forma afiniczna wyznacza przedział wartości
+$$
+\bar{x} = [x_0 - r,\ x_0 + r], \qquad r = \sum_{i=1}^{n} |x_i|,
+$$
+gdzie $r$ jest całkowitym odchyleniem formy. Odwrotnie, przedział $\bar{x} = [a, b]$ można zapisać jako formę afiniczną $\hat{x} = x_0 + x_k\varepsilon_k$, w której $x_0 = \frac{a+b}{2}$ jest środkiem przedziału, $x_k = \frac{b-a}{2}$ jego połową szerokości, a $\varepsilon_k$ nowym symbolem szumu.
+
+## Zrewidowana arytmetyka afiniczna
+
+Słabością klasycznej arytmetyki afinicznej jest wzrost liczby symboli szumu, ponieważ niemal każda operacja nieliniowa wprowadza nowy symbol. Zrewidowana arytmetyka afiniczna (*revised affine arithmetic*, RAA) rozwiązuje ten problem, gromadząc wszystkie błędy powstające w trakcie obliczeń w jednym składniku, nazywanym błędem akumulacyjnym:
+$$
+\hat{x} = x_0 + \sum_{i=1}^{n} x_i\varepsilon_i + e_x[-1, 1], \qquad e_x \ge 0.
+$$
+Długość formy pozostaje dzięki temu stała. W zastosowaniu do śledzenia promieni wystarcza najkrótsza możliwa forma z jednym symbolem szumu, związanym z parametrem promienia (Fryazinov i in., 2009):
+$$
+\hat{x} = x_0 + x_1\varepsilon_1 \pm e_x, \qquad \bar{x} = [x_0 - |x_1| - e_x,\ x_0 + |x_1| + e_x].
+$$
+
+## Operacje na formach afinicznych
+
+Stosowanie form afinicznych wymaga zastąpienia standardowych operacji arytmetycznych ich afinicznymi odpowiednikami. Operacje te dzielą się na afiniczne, czyli dokładne, oraz nieafiniczne, czyli przybliżone. Operacja afiniczna daje się wyrazić jako liniowa kombinacja symboli szumu argumentów; przykładami są dodawanie i mnożenie przez stałą. W przypadku operacji nieafinicznej stosuje się przybliżenie afiniczne, a różnicę między funkcją a jej przybliżeniem dolicza się do błędu. Ogólnie dowolną operację można zapisać jako
+$$
+\hat{x} \otimes \hat{y} = \alpha\hat{x} + \beta\hat{y} + \zeta \pm \delta,
+$$
+gdzie współczynniki $\alpha$, $\beta$, $\zeta$ i $\delta$ wyznacza się z przedziałowej ewaluacji funkcji na zakresach $\hat{x}$ i $\hat{y}$, a $\delta$ jest wkładem do błędu akumulacyjnego.
+
+Dla form $\hat{x} = x_0 + x_1\varepsilon_1 \pm e_x$ oraz $\hat{y} = y_0 + y_1\varepsilon_1 \pm e_y$ dodawanie i odejmowanie są operacjami dokładnymi:
+$$
+\hat{x} \pm \hat{y} = (x_0 \pm y_0) + (x_1 \pm y_1)\varepsilon_1 \pm (e_x + e_y).
+$$
+Błędy akumulacyjne zawsze się sumują, ponieważ są nieskorelowane z symbolem $\varepsilon_1$.
+
+Mnożenie jest operacją nieafiniczną, ponieważ iloczyn zawiera składnik $x_1 y_1\varepsilon_1^2$. Ponieważ $\varepsilon_1^2 \in [0, 1]$, składnik ten zastępuje się jego wartością środkową $\frac{1}{2}x_1y_1$ z błędem $\frac{1}{2}|x_1y_1|$:
+$$
+\hat{x} \cdot \hat{y} = \left(x_0y_0 + \tfrac{1}{2}x_1y_1\right) + (x_0y_1 + x_1y_0)\varepsilon_1 \pm e_{xy},
+$$
+$$
+e_{xy} = e_xe_y + e_y\left(|x_0| + |x_1|\right) + e_x\left(|y_0| + |y_1|\right) + \tfrac{1}{2}|x_1y_1|.
+$$
+
+Pierwiastek kwadratowy przybliża się najlepszym przybliżeniem liniowym w sensie Czebyszewa na przedziale $I_x = [x_{min}, x_{max}] = [x_0 - |x_1| - e_x,\ x_0 + |x_1| + e_x]$, przy czym ujemny kraniec obcina się do zera, $x_{min} := \max(x_{min}, 0)$. Wynik ma postać
+$$
+\sqrt{\hat{x}} \approx y_0 + y_1\varepsilon_1 \pm e_y, \qquad y_0 = \alpha x_0 + \zeta, \quad y_1 = \alpha x_1, \quad e_y = \alpha e_x + \delta,
+$$
+gdzie, przy oznaczeniach $s_1 = \sqrt{x_{min}}$ i $s_2 = \sqrt{x_{max}}$,
+$$
+\alpha = \frac{1}{s_1 + s_2}, \qquad \zeta = \frac{s_1 + s_2}{8} + \frac{1}{2}\cdot\frac{s_1s_2}{s_1 + s_2}, \qquad \delta = \frac{(s_2 - s_1)^2}{8(s_1 + s_2)}.
+$$
+Współczynnik $\alpha$ jest nachyleniem siecznej łączącej punkty $(x_{min}, s_1)$ i $(x_{max}, s_2)$. Wyraz wolny $\zeta$ odpowiada siecznej przesuniętej w górę o połowę maksymalnego odchylenia funkcji $\sqrt{x}$ od tej siecznej, a $\delta$ jest właśnie tą połową, czyli maksymalnym błędem przybliżenia. Przykładowo dla $I_x = [0;\ 0{,}01]$ otrzymuje się $\alpha = 10$, $\zeta = \delta = 0{,}0125$, zatem przybliżenie $10x + 0{,}0125 \pm 0{,}0125$ obejmuje cały zbiór wartości $[0;\ 0{,}1]$ pierwiastka.
+
+## Powierzchnie zadane niejawnie
+
+Powierzchnią zadaną niejawnie nazywa się zbiór punktów przestrzeni euklidesowej spełniających równanie
+$$
+f(x, y, z) = 0.
+$$
+Można ją również traktować jako brzeg bryły określonej nierównością $f(x, y, z) \le 0$. Najprostszymi przykładami są powierzchnie algebraiczne, zadane wielomianami, natomiast w zastosowaniach proceduralnych funkcja $f$ może zawierać pierwiastki, funkcje wykładnicze, trygonometryczne lub operacje teoriomnogościowe na bryłach.
+
+Klasyczne podejście do wizualizacji takich powierzchni polega na ich zamianie na siatkę wielokątów, co wymaga dużych nakładów czasu i pamięci oraz może gubić drobne szczegóły. Alternatywą jest bezpośrednie śledzenie promieni, czyli wyznaczanie dla każdego piksela obrazu najmniejszego dodatniego pierwiastka równania $f(\mathbf{r}(t)) = 0$ wzdłuż promienia $\mathbf{r}(t)$. Zastosowanie RAA pozwala niezawodnie odrzucać fragmenty promienia, na których funkcja nie zmienia znaku, i szybko zawężać fragmenty, na których przecięcie może wystąpić.
+
+# Algorytm I: podstawowy algorytm rekurencyjny
+
+**Dane wejściowe.** Celem algorytmu jest wyznaczenie pierwszego punktu, w którym promień przecina powierzchnię. Danymi wejściowymi są: powierzchnia zadana funkcją $f(x, y, z)$, promień o źródle $\mathbf{o}$ i kierunku $\mathbf{d}$, przedział $[t_{min}, t_{max}]$ parametru promienia oraz dokładność $\epsilon$, czyli szerokość przedziału parametru, przy której poszukiwanie się kończy.
+
+**Krok 1: parametryzacja promienia.** Promień opisuje się wzorem
+$$
+\mathbf{r}(t) = \mathbf{o} + t\mathbf{d}, \qquad t \in [t_{min}, t_{max}], \quad t_{min} \ge 0,
+$$
+gdzie $\mathbf{o} = (o_x, o_y, o_z)$ jest źródłem promienia, a $\mathbf{d} = (d_x, d_y, d_z)$ jego znormalizowanym kierunkiem.
+
+**Krok 2: forma afiniczna parametru.** Przedział parametru zapisuje się w postaci zrewidowanej formy afinicznej
+$$
+\hat{t} = t_0 + t_1\varepsilon_1, \qquad t_0 = \frac{t_{min} + t_{max}}{2}, \quad t_1 = \frac{t_{max} - t_{min}}{2}.
+$$
+
+**Krok 3: formy afiniczne współrzędnych.** Każda współrzędna punktu na promieniu jest funkcją liniową parametru, $a = o_a + t\,d_a$ dla $a \in \{x, y, z\}$. Podstawienie formy $\hat{t}$ daje dokładną formę afiniczną współrzędnej:
+$$
+\hat{a} = o_a + \hat{t}\,d_a = (o_a + t_0d_a) + (d_at_1)\varepsilon_1.
+$$
+Wszystkie trzy współrzędne zależą od tego samego symbolu szumu $\varepsilon_1$, co zachowuje informację o ich wzajemnej korelacji wzdłuż promienia.
+
+**Krok 4: ewaluacja funkcji.** Formy $\hat{x}$, $\hat{y}$, $\hat{z}$ wstawia się do funkcji $f$, zastępując każdą operację arytmetyczną jej odpowiednikiem w RAA. Wynikiem jest forma afiniczna
+$$
+\hat{f} = f_0 + f_1\varepsilon_1 \pm e_f,
+$$
+gdzie $f_0$ jest wartością centralną, $f_1$ współczynnikiem przy symbolu szumu, a $e_f$ błędem akumulacyjnym. Forma ta wyznacza przedział $[f_{min}, f_{max}] = [f_0 - |f_1| - e_f,\ f_0 + |f_1| + e_f]$, który na pewno zawiera wszystkie wartości $f$ na rozważanym odcinku promienia.
+
+**Krok 5: test przedziału.** Jeżeli $0 \notin [f_{min}, f_{max}]$, odcinek promienia na pewno nie przecina powierzchni i zostaje odrzucony. W przeciwnym razie przecięcie jest możliwe i algorytm przechodzi do kolejnego kroku.
+
+**Krok 6: zawężanie przedziału.** Forma $\hat{f}$ jest liniowa względem $\varepsilon_1$, a więc także względem $t$, ponieważ $\varepsilon_1 = (t - t_0)/t_1$. Pierwiastki funkcji mogą zatem leżeć wyłącznie tam, gdzie prosta $f_0 + f_1\varepsilon_1$ różni się od zera o nie więcej niż $e_f$, czyli w przedziale
+$$
+t' = t_0 - t_1\frac{f_0}{f_1} \pm e_f\left|\frac{t_1}{f_1}\right|.
+$$
+Nowe krańce przedziału przyjmują postać
+$$
+t_{min} := \max(t_{min}, t'_{min}), \qquad t_{max} := \min(t_{max}, t'_{max}).
+$$
+Gdy $f_1 = 0$, zawężenie nie jest możliwe i przedział pozostaje bez zmian.
+
+**Krok 7: kryterium stopu i podział.** Jeżeli szerokość zawężonego przedziału jest mniejsza od $\epsilon$, sprawdza się jeszcze, czy przedział wartości funkcji, obliczony ponownie na tym przedziale poszerzonym o $\epsilon$ z każdej strony, zawiera zero. Jeżeli tak, środek przedziału $t_{mid} = \frac{t_{min} + t_{max}}{2}$ przyjmuje się za szukany pierwiastek, czyli wartość parametru, dla której promień $\mathbf{r}(t)$ przecina powierzchnię; jeżeli nie, odcinek zostaje odrzucony. Sprawdzenie to jest konieczne, ponieważ zawężony przedział może być wąski nie dlatego, że zawiera pierwiastek, lecz dlatego, że zbiór zer modelu liniowego jedynie dotyka krańca bieżącego przedziału. Na dużych przedziałach błąd akumulacyjny $e_f$ jest duży, więc bez ponownej ewaluacji algorytm mógłby uznać za pierwiastek punkt, w którym wartość funkcji jest daleka od zera. Na przedziale o szerokości rzędu $\epsilon$ oszacowanie afiniczne jest bardzo dokładne i takie przypadki zostają odrzucone. W przeciwnym razie przedział dzieli się w punkcie $t_{mid}$ na $[t_{min}, t_{mid}]$ oraz $[t_{mid}, t_{max}]$ i rekurencyjnie powtarza kroki 2--7, najpierw dla lewej, a dopiero w razie niepowodzenia dla prawej połowy. Taka kolejność gwarantuje, że zwrócony zostanie pierwszy punkt przecięcia wzdłuż promienia.
+
+# Algorytm II: eliminacja komórek przestrzeni
+
+Drugie podejście wykorzystuje technikę eliminacji komórek (*cell culling*). Przestrzeń sceny, ograniczoną prostopadłościanem, dzieli się rekurencyjnie na coraz mniejsze komórki, a każdą z nich wyklucza się z dalszych obliczeń, jeżeli ewaluacja funkcji $f$ na całej komórce wskazuje, że powierzchnia nie może przez nią przechodzić. Podstawowy algorytm rekurencyjny uruchamia się dopiero na odcinku promienia zawartym w niewielkiej komórce, która nie została odrzucona.
+
+W pracy Fryazinova i in. (2009) eliminacja komórek odbywa się w przestrzeni ekranu: obraz dzieli się na prostokątne bloki pikseli, a dla każdego bloku ocenia się wiązkę promieni jednocześnie. W niniejszej pracy zastosowano prostszy wariant działający w przestrzeni obiektu dla pojedynczego promienia, w którym komórkami są oktanty drzewa ósemkowego. Wariant ten zachowuje ideę metody, czyli tani test całego obszaru przed dokładnym poszukiwaniem pierwiastka, ale nie korzysta ze współdzielenia obliczeń między sąsiednimi pikselami.
+
+**Dane wejściowe.** Podobnie jak w pierwszym algorytmie, danymi wejściowymi są funkcja $f(x, y, z)$, promień o źródle $\mathbf{o}$ i kierunku $\mathbf{d}$ oraz dokładność $\epsilon$. Dodatkowo podaje się granice komórki początkowej, $[x_{min}, x_{max}] \times [y_{min}, y_{max}] \times [z_{min}, z_{max}]$, oraz kryterium stopu podziału. Kryterium może stanowić np. rozmiar komórki odpowiadający jednemu pikselowi obrazu lub, jak w przedstawionej implementacji, maksymalna głębokość podziału.
+
+**Krok 1: przedział parametru w komórce.** Najpierw wyznacza się odcinek promienia zawarty w komórce, korzystając z metody płyt (*slab method*). Dla każdej osi $a \in \{x, y, z\}$, dla której $d_a \neq 0$, oblicza się
+$$
+t_{a1} = \frac{a_{min} - o_a}{d_a}, \qquad t_{a2} = \frac{a_{max} - o_a}{d_a},
+$$
+czyli wartości parametru, przy których promień przecina obie płaszczyzny ograniczające komórkę w danej osi. Kolejność tych wartości zależy od zwrotu promienia, dlatego przedział parametru w komórce wyznacza się jako
+$$
+t_{min} = \max\{\min(t_{x1}, t_{x2}),\ \min(t_{y1}, t_{y2}),\ \min(t_{z1}, t_{z2}),\ 0\},
+$$
+$$
+t_{max} = \min\{\max(t_{x1}, t_{x2}),\ \max(t_{y1}, t_{y2}),\ \max(t_{z1}, t_{z2})\}.
+$$
+Ograniczenie $t_{min} \ge 0$ wynika z tego, że poszukiwane są wyłącznie punkty leżące przed źródłem promienia. Jeżeli $d_a = 0$, promień jest równoległy do płyt danej osi, a oś ta nie ogranicza parametru, pod warunkiem że $a_{min} \le o_a \le a_{max}$. W przeciwnym razie promień omija komórkę. Komórkę odrzuca się również wtedy, gdy $t_{min} > t_{max}$.
+
+**Krok 2: formy afiniczne współrzędnych komórki.** W przeciwieństwie do pierwszego algorytmu formy współrzędnych tworzy się z granic komórki, a nie z przedziału parametru:
+$$
+\hat{a} = a_0 \pm a_r, \qquad a_0 = \frac{a_{min} + a_{max}}{2}, \quad a_r = \frac{a_{max} - a_{min}}{2}.
+$$
+Współrzędne $x$, $y$ i $z$ w obrębie komórki zmieniają się niezależnie od siebie, dlatego ich niepewność musi być reprezentowana przez niezależne źródła. Ponieważ zrewidowana forma ma tylko jeden symbol szumu, połowę szerokości przedziału umieszcza się w błędzie akumulacyjnym. Użycie wspólnego symbolu $\varepsilon_1$ dla wszystkich trzech współrzędnych oznaczałoby, że badana jest wyłącznie przekątna komórki, a nie cała jej objętość.
+
+**Krok 3: ewaluacja i test.** Funkcję $f$ ewaluuje się na formach $\hat{x}$, $\hat{y}$, $\hat{z}$ tak jak w kroku 4 pierwszego algorytmu. Jeżeli otrzymany przedział nie zawiera zera, komórka nie zawiera fragmentu powierzchni i zostaje odrzucona.
+
+**Krok 4: kryterium stopu i podział na oktanty.** Jeżeli osiągnięto maksymalną głębokość podziału, na przedziale $[t_{min}, t_{max}]$ wyznaczonym w kroku 1 uruchamia się algorytm I. W przeciwnym razie komórkę dzieli się na osiem oktantów. Wyznacza się jej środek $m_a = \frac{a_{min} + a_{max}}{2}$, a następnie, w trzech zagnieżdżonych pętlach po $i, j, k \in \{0, 1\}$, granice kolejnych oktantów:
+$$
+\mathbf{oct}_{min} = \big(x_{min} + i(m_x - x_{min}),\ y_{min} + j(m_y - y_{min}),\ z_{min} + k(m_z - z_{min})\big),
+$$
+$$
+\mathbf{oct}_{max} = \big(m_x + i(x_{max} - m_x),\ m_y + j(y_{max} - m_y),\ m_z + k(z_{max} - m_z)\big).
+$$
+Dla każdego oktantu oblicza się przedział parametru z kroku 1, pomija oktanty, przez które promień nie przechodzi, a pozostałe porządkuje rosnąco według parametru wejścia promienia $t_{min}$. Kroki 1--4 powtarza się rekurencyjnie dla oktantów w tej kolejności, a pierwszy znaleziony pierwiastek kończy procedurę. Uporządkowanie jest konieczne, ponieważ stała kolejność pętli nie odpowiada kolejności, w jakiej promień przechodzi przez oktanty; bez niego algorytm mógłby zwrócić punkt wyjścia promienia z powierzchni zamiast punktu wejścia.
+
+# Algorytm III: wariant iteracyjny dla procesorów graficznych
+
+Trzeci algorytm jest przeznaczony dla procesorów graficznych, w których rekurencja jest niezalecana lub niemożliwa. Podobnie jak algorytm I, operuje wyłącznie na przedziale parametru $t$, ale zamiast wywołań rekurencyjnych przeszukuje drzewo binarnych podziałów tego przedziału iteracyjnie. Wykorzystuje do tego stos o stałej głębokości (32 poziomy) oraz maskę bitową, której $k$-ty bit od końca wskazuje, czy na poziomie $d - k$ badana jest lewa, czy prawa połowa przedziału. Dzięki temu cały stan przeszukiwania mieści się w kilku rejestrach i niewielkiej tablicy.
+
+**Krok 0: test wstępny.** Funkcję ewaluuje się na całym przedziale $[t_{min}, t_{max}]$ jak w algorytmie I. Jeżeli otrzymany przedział wartości nie zawiera zera, promień nie przecina powierzchni.
+
+**Krok 1: maksymalna głębokość.** Maksymalną głębokość drzewa wyznacza się dynamicznie z długości odcinka promienia i dokładności:
+$$
+d_{last} = \min\left(\left\lfloor \log_2 \frac{(t_{max} - t_{min})\,\lVert\mathbf{d}\rVert}{\epsilon} \right\rfloor,\ 32\right).
+$$
+Jest to liczba połowień, po której szerokość przedziału spada poniżej $\epsilon$.
+
+**Krok 2: inicjalizacja.** Na dno stosu odkłada się przedział $[t_{min}, t_{max}]$, a bieżącą głębokość $d$ i maskę ustawia się na zero.
+
+**Krok 3: wybór podprzedziału.** Ze stosu odczytuje się przedział z poziomu $d$, wyznacza jego środek i wybiera lewą połowę, gdy ostatni bit maski wynosi 0, lub prawą, gdy wynosi 1.
+
+**Krok 4: ewaluacja i zejście w głąb.** Na wybranym podprzedziale ewaluuje się formę afiniczną funkcji. Jeżeli jej przedział wartości zawiera zero, podprzedział zawęża się jak w kroku 6 algorytmu I. Gdy osiągnięto głębokość $d_{last}$ lub zawężony przedział jest węższy niż $\epsilon$, wykonuje się takie samo sprawdzenie jak w kroku 7 algorytmu I: jeżeli potwierdza ono możliwość wystąpienia pierwiastka, początek zawężonego przedziału jest wynikiem, a w przeciwnym razie podprzedział zostaje odrzucony i algorytm przechodzi do kroku 5. Jeżeli żaden z tych warunków nie zachodzi, głębokość zwiększa się o 1, maskę przesuwa się o jeden bit w lewo (nowy bit równy 0 oznacza lewą połowę), zawężony przedział zapisuje się na stosie na poziomie $d$ i wraca się do kroku 3.
+
+**Krok 5: powrót.** Jeżeli wybrany podprzedział został odrzucony, algorytm wraca w górę drzewa: dopóki ostatni bit maski wynosi 1, czyli obie połowy danego poziomu zostały już zbadane, maskę przesuwa się o jeden bit w prawo i zmniejsza głębokość. Gdy głębokość spadnie poniżej zera, przeszukano całe drzewo i promień nie przecina powierzchni. W przeciwnym razie do maski dodaje się 1, co przełącza badanie na prawą połowę bieżącego poziomu, i wraca się do kroku 3.
+
+Kolejność przeszukiwania (najpierw lewa, potem prawa połowa) jest taka sama jak w algorytmie I, więc oba algorytmy zwracają ten sam, pierwszy wzdłuż promienia, pierwiastek z dokładnością do $\epsilon$. Różnica polega na sposobie sterowania przepływem programu, a nie na wyniku.
+
+# Implementacja i przebieg eksperymentu
+
+Wszystkie trzy algorytmy zaimplementowano w języku Python z wykorzystaniem biblioteki NumPy. Zrewidowaną formę afiniczną reprezentuje trójka $(x_0, x_1, e_x)$, a funkcja opisująca powierzchnię jest przekazywana do algorytmów jako parametr, co pozwala badać dowolne powierzchnie zbudowane z dodawania, odejmowania i mnożenia. Do porównania wybrano trzy powierzchnie algebraiczne o rosnącej złożoności:
+
+- sferę jednostkową, $x^2 + y^2 + z^2 - 1 = 0$;
+- torus o promieniach $R = 1$ i $r = 0{,}4$, zapisany w postaci wielomianowej, $(x^2 + y^2 + z^2 + R^2 - r^2)^2 - 4R^2(x^2 + y^2) = 0$;
+- powierzchnię *tanglecube*, $x^4 - 5x^2 + y^4 - 5y^2 + z^4 - 5z^2 + 11{,}8 = 0$, o genusie 5.
+
+Każdą powierzchnię wyrenderowano wszystkimi trzema algorytmami w rozdzielczości $`r sqrt(render$piksele[1])` \times `r sqrt(render$piksele[1])`$ pikseli z kamery perspektywicznej o polu widzenia $50^\circ$. Przyjęto dokładność $\epsilon = 10^{-5}$, a w algorytmie II komórkę początkową w postaci sześcianu otaczającego powierzchnię i maksymalną głębokość podziału równą 4. Wektory normalne potrzebne do cieniowania obliczono różnicami centralnymi z rzeczywistej wersji funkcji $f$, a jasność piksela wyznaczono modelem Lamberta z niewielkim odblaskiem. Dla każdego przebiegu rejestrowano liczbę trafionych pikseli, liczbę ewaluacji funkcji $f$ w arytmetyce afinicznej i czas obliczeń. Jakość znalezionych punktów oceniano na dwa sposoby: przez porównanie z mapą parametrów $t$ uzyskaną algorytmem I oraz przez oszacowanie odległości każdego znalezionego punktu $\mathbf{p}$ od powierzchni przybliżeniem pierwszego rzędu $|f(\mathbf{p})| / \lVert\nabla f(\mathbf{p})\rVert$.
+
+Poprawność algorytmów sprawdzono dodatkowo na `r liczba(test$liczba_promieni[1], 0)` losowych promieniach skierowanych na sferę jednostkową, dla której punkt przecięcia ma postać analityczną (najmniejszy nieujemny pierwiastek równania kwadratowego $\lVert\mathbf{o} + t\mathbf{d}\rVert^2 = 1$). Źródła promieni losowano z kwadratu $[-2, 2]^2$ na płaszczyźnie $z = -3$, a co piąty promień miał jedną składową kierunku równą zeru, aby sprawdzić obsługę promieni równoległych do ścian komórek.
+
+# Wyniki
+
+## Poprawność względem rozwiązania analitycznego
+
+```{r tab-test}
+test %>%
+  transmute(Algorytm = algorytm,
+            `Liczba promieni` = liczba(liczba_promieni, 0),
+            `Promienie trafiające` = liczba(trafienia, 0),
+            `Błędne wykrycia` = liczba(bledne_wykrycia, 0),
+            `Maks. błąd $t$` = sapply(max_blad_t, naukowa)) %>%
+  tabela("Zgodność wyników z rozwiązaniem analitycznym dla sfery jednostkowej", align = c("c", rep("r", 4)))
+```
+
+Wszystkie trzy algorytmy poprawnie rozpoznały, które z `r liczba(test$liczba_promieni[1], 0)` promieni trafiają w sferę (`r liczba(test$trafienia[1], 0)` trafień, brak błędnych wykryć), a maksymalny błąd wyznaczonego parametru $t$ jest rzędu przyjętej dokładności $\epsilon = 10^{-5}$. Nieco większy błąd algorytmu III wynika z tego, że zwraca on początek końcowego przedziału, a nie jego środek, przez co błąd może sięgać pełnej szerokości przedziału zamiast jej połowy.
+
+## Wyrenderowane obrazy
+
+```{=latex}
+\begin{figure}[H]
+\centering
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{rccc}
+ & \textbf{Algorytm I} & \textbf{Algorytm II} & \textbf{Algorytm III} \\
+\raisebox{2.1cm}{Sfera} &
+\includegraphics[width=0.28\textwidth]{wyniki/sfera_algorytm_I.png} &
+\includegraphics[width=0.28\textwidth]{wyniki/sfera_algorytm_II.png} &
+\includegraphics[width=0.28\textwidth]{wyniki/sfera_algorytm_III.png} \\
+\raisebox{2.1cm}{Torus} &
+\includegraphics[width=0.28\textwidth]{wyniki/torus_algorytm_I.png} &
+\includegraphics[width=0.28\textwidth]{wyniki/torus_algorytm_II.png} &
+\includegraphics[width=0.28\textwidth]{wyniki/torus_algorytm_III.png} \\
+\raisebox{2.1cm}{Tanglecube} &
+\includegraphics[width=0.28\textwidth]{wyniki/tanglecube_algorytm_I.png} &
+\includegraphics[width=0.28\textwidth]{wyniki/tanglecube_algorytm_II.png} &
+\includegraphics[width=0.28\textwidth]{wyniki/tanglecube_algorytm_III.png} \\
+\end{tabular}
+\caption{Powierzchnie wyrenderowane trzema algorytmami}
+\end{figure}
+```
+
+Obrazy uzyskane trzema algorytmami są wizualnie nierozróżnialne (rysunek 1). Wszystkie metody poprawnie odtworzyły otwory torusa i powierzchni *tanglecube*, a więc fragmenty, w których promień przechodzi blisko powierzchni, nie przecinając jej. Na konturach brył nie występują przerwy ani fałszywe punkty, co potwierdza, że odrzucanie przedziałów na podstawie form afinicznych jest bezpieczne, czyli nie gubi rzeczywistych przecięć.
+
+## Zgodność i koszt obliczeniowy
+
+```{r tab-render}
+render %>%
+  transmute(Powierzchnia = as.character(powierzchnia),
+            Algorytm = algorytm,
+            `Trafione piksele` = liczba(trafienia, 0),
+            `Niezgodne z I` = liczba(piksele_niezgodne_z_I, 0),
+            `Maks. $|\\Delta t|$` = sapply(max_roznica_t_wzgledem_I, naukowa),
+            `Maks. odległość` = sapply(max_odleglosc_od_powierzchni, naukowa),
+            `Ewaluacje $f$` = liczba(ewaluacje_funkcji, 0),
+            `Ewaluacje na piksel` = liczba(na_piksel, 1),
+            `Czas [s]` = liczba(czas_s, 1)) %>%
+  mutate(Powierzchnia = ifelse(Algorytm == "I", Powierzchnia, "")) %>%
+  tabela(paste0("Zgodność wyników i koszt renderowania obrazu ", sqrt(render$piksele[1]), " × ",
+                sqrt(render$piksele[1]), " pikseli"), align = c("l", "c", rep("r", 7))) %>%
+  column_spec(3:9, width = "1.35cm") %>%
+  footnote(general = "Niezgodne z I – piksele trafione przez dany algorytm, a nietrafione przez algorytm I, lub odwrotnie; |Δt| – różnica parametru względem algorytmu I; odległość – oszacowanie odległości znalezionego punktu od powierzchni opisane w rozdziale 6.",
+           general_title = "", threeparttable = TRUE)
+```
+
+Wszystkie trzy algorytmy trafiły dokładnie w te same piksele każdego obrazu, a różnice parametru $t$ względem algorytmu I nie przekraczają `r naukowa(max(as.numeric(render$max_roznica_t_wzgledem_I)))`, czyli są rzędu przyjętej dokładności (tabela 2). Oszacowana odległość znalezionych punktów od powierzchni jest wszędzie nie większa niż `r naukowa(max(as.numeric(render$max_odleglosc_od_powierzchni)))`, co oznacza, że żaden z pikseli nie jest fałszywym trafieniem. Zgodność ta obejmuje także piksele na konturach brył, gdzie promienie są niemal styczne do powierzchni, a funkcja wzdłuż promienia zachowuje się jak $c(t - t^*)^2$. Rozstrzyganie o przecięciu jest w takich miejscach najtrudniejsze, ponieważ funkcja pozostaje bliska zeru na odcinku o długości rzędu $\sqrt{\epsilon}$.
+
+```{r rys-ewaluacje, fig.cap = "Średnia liczba ewaluacji funkcji $f$ w arytmetyce afinicznej na piksel", fig.height = 2.8}
+ggplot(render, aes(powierzchnia, na_piksel, fill = algorytm)) +
+  geom_col(position = position_dodge(width = 0.75), width = 0.7) +
+  geom_text(aes(label = liczba(na_piksel, 1)), position = position_dodge(width = 0.75),
+            vjust = -0.4, size = 3) +
+  scale_fill_manual(values = paleta, name = "Algorytm") +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.12)),
+                     labels = function(x) liczba(x, 0)) +
+  labs(x = NULL, y = "Ewaluacje na piksel")
+```
+
+Koszt obliczeniowy algorytmów I i III jest bardzo zbliżony, co wynika z identycznej strategii przeszukiwania przedziału parametru (rysunek 2). Algorytm III wykonał więcej ewaluacji tylko dla sfery (o `r liczba(100 * (krotnosc("sfera", "III") - 1), 0)`%), a dla torusa i *tanglecube* liczby ewaluacji obu metod były praktycznie równe. Algorytm II okazał się najdroższy: wymagał od `r liczba(min(sapply(names(nazwy), krotnosc, a = "II")), 1)` do `r liczba(max(sapply(names(nazwy), krotnosc, a = "II")), 1)` razy więcej ewaluacji niż algorytm I. Przyczyną jest charakter testu komórki. Ponieważ współrzędne komórki są niezależne, ich formy afiniczne zawierają wyłącznie błąd akumulacyjny, a ewaluacja funkcji sprowadza się do arytmetyki przedziałowej, która dla funkcji wielomianowych daje szerokie oszacowania. Duże komórki rzadko są więc odrzucane, a promień przechodzący przez scenę odwiedza wiele komórek, z których każda wymaga osobnej ewaluacji. Przewaga algorytmu II ujawnia się dopiero w wariancie przestrzeni ekranu, w którym jeden test komórki jest współdzielony przez cały blok pikseli, oraz przy powierzchniach zajmujących niewielką część sceny.
+
+Czasy obliczeń są proporcjonalne do liczby ewaluacji i, przy implementacji w czystym Pythonie, wynoszą od kilku do kilkudziesięciu sekund na obraz. Bezwzględne wartości nie są reprezentatywne dla implementacji produkcyjnych, w szczególności algorytm III zaprojektowano z myślą o równoległym wykonaniu na procesorze graficznym, w którym każdy piksel jest obsługiwany przez osobny wątek.
+
+# Podsumowanie
+
+Zrewidowana arytmetyka afiniczna pozwala na niezawodne śledzenie promieni dla powierzchni zadanych niejawnie: ewaluacja funkcji na całym odcinku promienia daje gwarantowane oszacowanie jej wartości, a liniowa postać formy afinicznej umożliwia nie tylko odrzucanie odcinków bez przecięć, lecz także szybkie zawężanie przedziału, w którym leży pierwiastek. Wszystkie trzy zaimplementowane algorytmy wyznaczyły punkty przecięcia ze sferą zgodnie z rozwiązaniem analitycznym, a przy renderowaniu trzech powierzchni o rosnącej złożoności, w tym powierzchni o wielu otworach, trafiły w te same piksele i dały obrazy wolne od artefaktów. Warunkiem niezawodności jest przy tym ponowne sprawdzenie przedziału wartości funkcji na końcowym, wąskim przedziale parametru, ponieważ sama szerokość zawężonego przedziału nie gwarantuje, że zawiera on pierwiastek.
+
+Algorytmy I i III dają praktycznie identyczne wyniki przy zbliżonym koszcie obliczeniowym, przy czym wariant iteracyjny, oparty na stosie o stałej głębokości i masce bitowej, nadaje się do implementacji na procesorach graficznych. Algorytm II w wariancie dla pojedynczego promienia jest najkosztowniejszy, ponieważ test całej komórki przestrzeni sprowadza się do arytmetyki przedziałowej i daje szerokie oszacowania. Poprawność tego algorytmu wymaga niezależnej reprezentacji niepewności każdej współrzędnej oraz odwiedzania oktantów w kolejności, w jakiej przechodzi przez nie promień. Naturalnym rozszerzeniem pracy byłaby implementacja eliminacji komórek w przestrzeni ekranu, zgodnie z oryginalną metodą, oraz przeniesienie algorytmu III na procesor graficzny.
+
+# Literatura {-}
+
+Fryazinov, O., Pasko, A., Comninos, P. (2009). *Fast Reliable Ray-tracing of Procedurally Defined Implicit Surfaces Using Revised Affine Arithmetic*. Technical Report TR-NCCA-2009-04, National Centre for Computer Animation, Bournemouth University.
+
+Stolfi, J., de Figueiredo, L. H. (2003). An introduction to affine arithmetic. *Trends in Computational and Applied Mathematics*, 4(3), 297–312.

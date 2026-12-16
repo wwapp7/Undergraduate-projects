@@ -1,0 +1,4 @@
+algorytm,liczba_promieni,trafienia,bledne_wykrycia,max_blad_t
+I,1000,209,0,4.893e-06
+II,1000,209,0,4.801e-06
+III,1000,209,0,7.992e-06

@@ -1,0 +1,10 @@
+powierzchnia,algorytm,piksele,trafienia,ewaluacje_funkcji,czas_s,piksele_niezgodne_z_I,piksele_roznica_t_powyzej_1e-3,max_roznica_t_wzgledem_I,max_odleglosc_od_powierzchni
+sfera,I,48400,18924,275420,4.51,0,0,0.000e+00,5.076e-06
+sfera,II,48400,18924,912679,16.55,0,0,1.417e-05,3.974e-06
+sfera,III,48400,18924,341044,5.52,0,0,1.056e-05,2.909e-06
+torus,I,48400,20868,622398,11.91,0,0,0.000e+00,6.746e-06
+torus,II,48400,20868,2054963,43.28,0,0,1.305e-05,1.094e-05
+torus,III,48400,20868,622412,12.24,0,0,4.998e-06,9.503e-06
+tanglecube,I,48400,19645,639069,15.9,0,0,0.000e+00,4.152e-06
+tanglecube,II,48400,19645,957777,26.25,0,0,1.050e-05,7.163e-06
+tanglecube,III,48400,19645,639069,16.18,0,0,4.994e-06,6.327e-06
