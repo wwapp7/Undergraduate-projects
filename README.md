@@ -5,9 +5,12 @@ Projects completed during Bachelor's studies in **Computer Science and Econometr
 The repository collects 19 projects from 14 courses, covering statistics, econometrics, simulation methods, machine learning, financial risk and software development. Each project folder has its own README with details, results and instructions for running the code.
 
 
+
 ## ⭐ Featured Projects
 
 Selected projects highlighting my main interests in machine learning, statistics, data analysis and computational methods.
+
+![Machine Learning](./.github/badges/machine-learning.svg)
 
 ### Neural Network on MNIST
 
@@ -22,6 +25,8 @@ Feed-forward neural network implemented from scratch in NumPy, without using dee
 
 ---
 
+![Statistics](./.github/badges/statistics.svg)
+
 ### Linear Ordering and Cluster Analysis
 
 ![R](./.github/badges/r.svg)
@@ -34,6 +39,8 @@ Multivariate statistical analysis of labour markets in Poland's 20 largest citie
 [View project](./Statistical%20data%20analysis/Projekt%201%20-%20Porza%CC%A8dkowanie%20liniowe%20oraz%20analiza%20skupien%CC%81/) · [Interactive HTML report](https://wwapp7.github.io/Undergraduate-projects/Statistical%20data%20analysis/Projekt%201%20-%20Porza%CC%A8dkowanie%20liniowe%20oraz%20analiza%20skupien%CC%81/Porzadkowanie-liniowe-oraz-analiza-skupien.html)
 
 ---
+
+![Data Science](./.github/badges/data-science.svg)
 
 ### Stock Clustering Shiny App
 
@@ -48,10 +55,11 @@ Interactive financial dashboard for hierarchical clustering of S&P 500 stocks ba
 
 ---
 
+![Optimization](./.github/badges/optimization.svg)
+
 ### Travelling Salesman Problem
 
 ![Python](./.github/badges/python.svg)
-![Optimization](./.github/badges/optimization.svg)
 ![Metaheuristics](./.github/badges/metaheuristics.svg)
 ![Algorithm Benchmarking](./.github/badges/algorithm-benchmarking.svg)
 
@@ -60,6 +68,8 @@ Experimental comparison of seven heuristic and metaheuristic optimisation method
 [View project](./Computational%20intelligence/Projekt%201%20-%20Problem%20komiwoja%C5%BCera/) · [PDF report](./Computational%20intelligence/Projekt%201%20-%20Problem%20komiwoja%C5%BCera/Problem-komiwojazera.pdf)
 
 ---
+
+![Financial Statistics](./.github/badges/financial-statistics.svg)
 
 ### Market Risk of EUR/PLN
 
@@ -75,20 +85,7 @@ Estimation of 99% Value at Risk and Expected Shortfall using historical simulati
 
 ---
 
-
-### Ray Tracing with Revised Affine Arithmetic
-
-![Python](./.github/badges/python.svg)
-![NumPy](./.github/badges/numpy.svg)
-![Scientific Computing](./.github/badges/scientific-computing.svg)
-![Affine Arithmetic](./.github/badges/affine-arithmetic.svg)
-![Ray Tracing](./.github/badges/ray-tracing.svg)
-
-Implementation and comparison of three ray–implicit-surface intersection algorithms using revised affine arithmetic. Numerical validation against analytical solutions and performance evaluation across different geometric surfaces.
-
-[View project](./Uncertainty%20modeling/Projekt%20zaliczeniowy/) · [PDF report](./Uncertainty%20modeling/Projekt%20zaliczeniowy/Sledzenie-promieni-RAA.pdf)
-
----
+![Software Development](./.github/badges/software-development.svg)
 
 ### Football League Manager
 
@@ -104,6 +101,20 @@ Object-oriented football league management system with a WPF desktop application
 
 ---
 
+![Scientific Computing](./.github/badges/scientific-computing.svg)
+
+### Ray Tracing with Revised Affine Arithmetic
+
+![Python](./.github/badges/python.svg)
+![NumPy](./.github/badges/numpy.svg)
+![Affine Arithmetic](./.github/badges/affine-arithmetic.svg)
+![Ray Tracing](./.github/badges/ray-tracing.svg)
+
+Implementation and comparison of three ray–implicit-surface intersection algorithms using revised affine arithmetic. Numerical validation against analytical solutions and performance evaluation across different geometric surfaces.
+
+[View project](./Uncertainty%20modeling/Projekt%20zaliczeniowy/) · [PDF report](./Uncertainty%20modeling/Projekt%20zaliczeniowy/Sledzenie-promieni-RAA.pdf)
+
+---
 
 ## Contents
 
