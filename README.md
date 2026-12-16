@@ -182,6 +182,23 @@ Implementation and comparison of three ray–implicit-surface intersection algor
 
 Before publication on GitHub, the projects were reviewed and refined to improve their methodological accuracy, analytical quality and presentation. These improvements incorporate feedback received from course instructors, as well as insights gained through continuous learning and the development of my skills in data analysis, visualisation and reproducible reporting.
 
+## Licensing and Data Sources
+
+The projects in this repository are provided for academic,
+educational and portfolio purposes.
+
+Copyright in the original source code and reports remains
+with the respective rights holders. Co-authors of group
+projects are acknowledged in the individual project READMEs.
+
+Unless explicitly stated otherwise, no open-source license
+is granted for the original code or reports.
+
+Third-party datasets, libraries, templates and other
+external resources remain subject to their respective
+licenses and terms of use. Their original sources are
+acknowledged in the relevant project documentation.
+
 ## Author
 
 Wiktor Wójcik (some projects were team work – co-authors are listed in each project's README)
