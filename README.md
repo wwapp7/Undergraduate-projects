@@ -8,7 +8,7 @@ The repository collects 19 projects from 14 courses, covering statistics, econom
 
 ## ⭐ Featured Projects
 
-Selected projects highlighting my main interests in machine learning, statistics, data analysis and computational methods.
+Selected projects showcasing my skills in machine learning, statistics, data analysis, computational methods and software development, with a particular focus on machine learning and statistical modelling.
 
 ---
 
