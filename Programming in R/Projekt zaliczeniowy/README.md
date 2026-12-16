@@ -1,3 +1,5 @@
+![R](../../.github/badges/r.svg) ![Shiny](../../.github/badges/shiny.svg) ![bslib](../../.github/badges/bslib.svg) ![Interactive Dashboards](../../.github/badges/interactive-dashboards.svg) ![Cluster Analysis](../../.github/badges/cluster-analysis.svg) ![NbClust](../../.github/badges/nbclust.svg) ![Silhouette Analysis](../../.github/badges/silhouette-analysis.svg)
+
 # Time Series Clustering – Shiny App
 
 An interactive R Shiny dashboard that groups stocks by how similarly their prices moved in 2022. It uses hierarchical clustering on the correlation of daily returns, and NbClust to suggest how many groups the data supports.
