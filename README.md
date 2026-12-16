@@ -10,8 +10,9 @@ The repository collects 19 projects from 14 courses, covering statistics, econom
 
 Selected projects highlighting my main interests in machine learning, statistics, data analysis and computational methods.
 
-![Machine Learning](./.github/badges/machine-learning.svg)
+---
 
+![Machine Learning](./.github/badges/machine-learning.svg)
 ### Neural Network on MNIST
 
 ![Python](./.github/badges/python.svg)
@@ -26,7 +27,6 @@ Feed-forward neural network implemented from scratch in NumPy, without using dee
 ---
 
 ![Statistics](./.github/badges/statistics.svg)
-
 ### Linear Ordering and Cluster Analysis
 
 ![R](./.github/badges/r.svg)
@@ -41,7 +41,6 @@ Multivariate statistical analysis of labour markets in Poland's 20 largest citie
 ---
 
 ![Data Science](./.github/badges/data-science.svg)
-
 ### Stock Clustering Shiny App
 
 ![R](./.github/badges/r.svg)
@@ -56,7 +55,6 @@ Interactive financial dashboard for hierarchical clustering of S&P 500 stocks ba
 ---
 
 ![Optimization](./.github/badges/optimization.svg)
-
 ### Travelling Salesman Problem
 
 ![Python](./.github/badges/python.svg)
@@ -70,7 +68,6 @@ Experimental comparison of seven heuristic and metaheuristic optimisation method
 ---
 
 ![Financial Statistics](./.github/badges/financial-statistics.svg)
-
 ### Market Risk of EUR/PLN
 
 ![R](./.github/badges/r.svg)
@@ -86,7 +83,6 @@ Estimation of 99% Value at Risk and Expected Shortfall using historical simulati
 ---
 
 ![Software Development](./.github/badges/software-development.svg)
-
 ### Football League Manager
 
 ![C#](./.github/badges/csharp.svg)
@@ -100,7 +96,6 @@ Object-oriented football league management system with a WPF desktop application
 [View project](./Object-oriented%20programming/Projekt%20zaliczeniowy/)
 
 ---
-
 ![Scientific Computing](./.github/badges/scientific-computing.svg)
 
 ### Ray Tracing with Revised Affine Arithmetic
