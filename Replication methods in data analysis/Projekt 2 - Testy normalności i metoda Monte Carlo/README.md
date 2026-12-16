@@ -6,9 +6,25 @@
 
 Descriptive statistics and normality tests for four county-level variables from two Polish voivodeships. A gamma distribution is then fitted to the least normal variable, and Monte Carlo simulation is used to find empirical critical values of the two-sample t-test.
 
-## Data
+## Data Sources and Licensing
 
-The data are the same as in project 1: counties of the Masovian (40) and Silesian (33) voivodeships after removing outliers, from the Local Data Bank of Statistics Poland (GUS BDL). The variables are road accidents, passenger cars, crimes recorded by the police, and trailers and semi-trailers, all per 1 000 inhabitants.
+The project uses county-level statistical data obtained
+from the [Local Data Bank (BDL) of Statistics Poland (GUS)](https://bdl.stat.gov.pl/bdl/start).
+
+- **Geographical coverage:** Masovian and Silesian voivodeships
+- **Final sample:** 40 Masovian and 33 Silesian counties
+- **Data file:** `data/Dane_powiaty.xlsx`
+- **Data license:** [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+
+The dataset contains indicators related to road accidents,
+passenger cars, recorded crimes, and trailers and semi-trailers,
+expressed per 1,000 inhabitants.
+
+Additional synthetic observations are generated through
+Monte Carlo simulation using fitted probability distributions.
+
+**Attribution:** Statistics Poland (GUS), Local Data Bank.
+Own calculations, simulations and visualisations based on GUS data.
 
 ## Methods
 
