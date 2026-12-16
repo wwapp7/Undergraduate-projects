@@ -1,3 +1,5 @@
+![C](../../.github/badges/c.svg) ![Visual Studio](../../.github/badges/visual-studio.svg) ![Programming Fundamentals](../../.github/badges/programming-fundamentals.svg) ![Arrays and Matrices](../../.github/badges/arrays-and-matrices.svg) ![Numerical Methods](../../.github/badges/numerical-methods.svg)
+
 # C programming exercises
 
 Solutions to the C programming lab exercises from first year of university. All tasks are gathered in a single console application with a menu: pick a lab, then pick a task to run it.
