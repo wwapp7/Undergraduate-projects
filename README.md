@@ -178,7 +178,7 @@ Implementation and comparison of three ray–implicit-surface intersection algor
 - **HTML** reports open directly in the browser through GitHub Pages. **PDF** reports are stored in the project folders.
 - Data sources include Statistics Poland (GUS BDL), Gapminder, the National Bank of Poland API, TSPLIB and MNIST.
 
-### Project Refinement
+## Project Refinement
 
 Before publication on GitHub, the projects were reviewed and refined to improve their methodological accuracy, analytical quality and presentation. These improvements incorporate feedback received from course instructors, as well as insights gained through continuous learning and the development of my skills in data analysis, visualisation and reproducible reporting.
 
