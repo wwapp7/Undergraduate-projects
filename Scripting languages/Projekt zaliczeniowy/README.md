@@ -1,3 +1,5 @@
+![Python](../../.github/badges/python.svg) ![CustomTkinter](../../.github/badges/customtkinter.svg) ![Matplotlib](../../.github/badges/matplotlib.svg) ![Desktop Applications](../../.github/badges/desktop-applications.svg) ![Exchange Rates](../../.github/badges/exchange-rates.svg) ![NBP API](../../.github/badges/nbp-api.svg) ![Trend Detection](../../.github/badges/trend-detection.svg)
+
 # Currency trend checker
 
 <img width="921" height="631" alt="image" src="https://github.com/user-attachments/assets/c05ca3a2-b05d-473d-aaa6-c2fd32cc7492" />
