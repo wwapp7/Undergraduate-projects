@@ -1,3 +1,5 @@
+![R Markdown](../../.github/badges/r-markdown.svg) ![Time Series](../../.github/badges/time-series.svg) ![Spectral Analysis](../../.github/badges/spectral-analysis.svg) ![Periodogram](../../.github/badges/periodogram.svg) ![Seasonality](../../.github/badges/seasonality.svg)
+
 # Spectral analysis of the mean daily temperature in Delhi
 
 [View the full interactive HTML report](https://wwapp7.github.io/Undergraduate-projects/Spectral%20Analysis%20in%20Economics%20and%20Finance/Projekt%20zaliczeniowy/Analiza-spektralna.html)
