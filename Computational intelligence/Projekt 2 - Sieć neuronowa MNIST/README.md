@@ -1,3 +1,5 @@
+![Python](../../.github/badges/python.svg) ![NumPy](../../.github/badges/numpy.svg) ![R Markdown](../../.github/badges/r-markdown.svg) ![Deep Learning](../../.github/badges/deep-learning.svg) ![Neural Networks](../../.github/badges/neural-networks.svg) ![Image Classification](../../.github/badges/image-classification.svg) ![MNIST](../../.github/badges/mnist.svg)
+
 # Handwritten Digit Recognition – Neural Network on MNIST
 
 [View the full PDF report](Siec-neuronowa-MNIST.pdf)
