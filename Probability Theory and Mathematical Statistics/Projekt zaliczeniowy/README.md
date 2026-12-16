@@ -38,9 +38,29 @@ A simulation study of the MLEs of both beta shape parameters (α, β ∈ {1, 2, 
 - RMSE decreases at the rate 1/√n, with an estimated log-log slope of about −0.54.
 - The sampling distribution is heavily right-skewed for small n and becomes approximately normal only at n ≈ 1,000.
 
-## Data
+## Data Sources and Licensing
 
-Weekly quotes of 11 bit studios (`11b_w.csv`) and Comarch (`cmr_w.csv`) downloaded from [Stooq](https://stooq.pl) are stored in `data/`. Parts 1 and 3 generate their data during rendering.
+The project combines synthetic data generated through
+Monte Carlo simulations with historical financial market data.
+
+Historical weekly stock quotations were obtained from
+[Stooq](https://stooq.pl/).
+
+| Company | Ticker | Period |
+|---|---|---|
+| 11 bit studios | 11B | 2022–2023 |
+| Comarch | CMR | 2022–2023 |
+
+The original financial data are not redistributed
+within this repository due to potential redistribution
+restrictions.
+
+Instructions for obtaining the data are available
+in the [data directory](data/README.md).
+
+The data used in Parts 1 and 3 are generated programmatically
+in R. All statistical results and visualisations are
+produced as part of the project's analysis.
 
 ## Running the report
 
