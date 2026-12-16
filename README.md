@@ -4,6 +4,107 @@ Projects completed during Bachelor's studies in **Computer Science and Econometr
 
 The repository collects 19 projects from 14 courses, covering statistics, econometrics, simulation methods, machine learning, financial risk and software development. Each project folder has its own README with details, results and instructions for running the code.
 
+
+## ⭐ Featured Projects
+
+Selected projects highlighting my main interests in machine learning, statistics, data analysis and computational methods.
+
+### Neural Network on MNIST
+
+![Python](./.github/badges/python.svg)
+![NumPy](./.github/badges/numpy.svg)
+![Deep Learning](./.github/badges/deep-learning.svg)
+![Neural Networks](./.github/badges/neural-networks.svg)
+
+Feed-forward neural network implemented from scratch in NumPy, without using deep learning frameworks. An extensive hyperparameter study covering 576 training runs, achieving a best mean accuracy of **95.89%** in the experiment.
+
+[View project](./Computational%20intelligence/Projekt%202%20-%20Sie%C4%87%20neuronowa%20MNIST/) · [PDF report](./Computational%20intelligence/Projekt%202%20-%20Sie%C4%87%20neuronowa%20MNIST/Siec-neuronowa-MNIST.pdf)
+
+---
+
+### Linear Ordering and Cluster Analysis
+
+![R](./.github/badges/r.svg)
+![Cluster Analysis](./.github/badges/cluster-analysis.svg)
+![K-means](./.github/badges/k-means.svg)
+![TOPSIS](./.github/badges/topsis.svg)
+
+Multivariate statistical analysis of labour markets in Poland's 20 largest cities using four linear ordering methods, hierarchical clustering and k-means. Evaluation of ranking agreement and comparison of alternative cluster partitions.
+
+[View project](./Statistical%20data%20analysis/Projekt%201%20-%20Porza%CC%A8dkowanie%20liniowe%20oraz%20analiza%20skupien%CC%81/) · [Interactive HTML report](https://wwapp7.github.io/Undergraduate-projects/Statistical%20data%20analysis/Projekt%201%20-%20Porza%CC%A8dkowanie%20liniowe%20oraz%20analiza%20skupien%CC%81/Porzadkowanie-liniowe-oraz-analiza-skupien.html)
+
+---
+
+### Stock Clustering Shiny App
+
+![R](./.github/badges/r.svg)
+![Shiny](./.github/badges/shiny.svg)
+![Cluster Analysis](./.github/badges/cluster-analysis.svg)
+![Silhouette Analysis](./.github/badges/silhouette-analysis.svg)
+
+Interactive financial dashboard for hierarchical clustering of S&P 500 stocks based on return correlations. Features multiple linkage methods, dendrogram visualisation, cluster number selection using NbClust and silhouette-based quality assessment.
+
+[View project](./Programming%20in%20R/Projekt%20zaliczeniowy/)
+
+---
+
+### Travelling Salesman Problem
+
+![Python](./.github/badges/python.svg)
+![Optimization](./.github/badges/optimization.svg)
+![Metaheuristics](./.github/badges/metaheuristics.svg)
+![Algorithm Benchmarking](./.github/badges/algorithm-benchmarking.svg)
+
+Experimental comparison of seven heuristic and metaheuristic optimisation methods across three TSPLIB instances. Includes extensive parameter sensitivity analysis, genetic algorithm modifications and performance benchmarking against known optimal solutions.
+
+[View project](./Computational%20intelligence/Projekt%201%20-%20Problem%20komiwoja%C5%BCera/) · [PDF report](./Computational%20intelligence/Projekt%201%20-%20Problem%20komiwoja%C5%BCera/Problem-komiwojazera.pdf)
+
+---
+
+### Market Risk of EUR/PLN
+
+![R](./.github/badges/r.svg)
+![Financial Risk](./.github/badges/financial-risk.svg)
+![Value at Risk](./.github/badges/value-at-risk.svg)
+![EWMA](./.github/badges/ewma.svg)
+![Backtesting](./.github/badges/backtesting.svg)
+
+Estimation of 99% Value at Risk and Expected Shortfall using historical simulation, weighted historical simulation and EWMA-based filtered historical simulation. Out-of-sample evaluation using Kupiec and Christoffersen backtests.
+
+[View project](./Quantitative%20measures%20of%20market%20risk/Projekt%20zaliczeniowy/) · [Interactive HTML report](https://wwapp7.github.io/Undergraduate-projects/Quantitative%20measures%20of%20market%20risk/Projekt%20zaliczeniowy/Ilosciowe-miary-ryzyka.html)
+
+---
+
+
+### Ray Tracing with Revised Affine Arithmetic
+
+![Python](./.github/badges/python.svg)
+![NumPy](./.github/badges/numpy.svg)
+![Scientific Computing](./.github/badges/scientific-computing.svg)
+![Affine Arithmetic](./.github/badges/affine-arithmetic.svg)
+![Ray Tracing](./.github/badges/ray-tracing.svg)
+
+Implementation and comparison of three ray–implicit-surface intersection algorithms using revised affine arithmetic. Numerical validation against analytical solutions and performance evaluation across different geometric surfaces.
+
+[View project](./Uncertainty%20modeling/Projekt%20zaliczeniowy/) · [PDF report](./Uncertainty%20modeling/Projekt%20zaliczeniowy/Sledzenie-promieni-RAA.pdf)
+
+---
+
+### Football League Manager
+
+![C#](./.github/badges/csharp.svg)
+![.NET](./.github/badges/dotnet.svg)
+![WPF](./.github/badges/wpf.svg)
+![Object-Oriented Programming](./.github/badges/object-oriented-programming.svg)
+![Unit Testing](./.github/badges/unit-testing.svg)
+
+Object-oriented football league management system with a WPF desktop application. Features automatic schedule generation, match result validation, league standings, player rankings, XML data persistence and unit tests.
+
+[View project](./Object-oriented%20programming/Projekt%20zaliczeniowy/)
+
+---
+
+
 ## Contents
 
 - [🧠 Computational Intelligence and Scientific Computing](#-computational-intelligence-and-scientific-computing)
