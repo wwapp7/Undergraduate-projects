@@ -31,6 +31,19 @@ Each study varies the sample size and the parameters of the generating distribut
 - **Standardising** the data does not affect the t-test. It brings the Mann–Whitney test back to the nominal level when the distributions differ mainly in variance, but not when they differ in skewness.
 - **Pearson's and Spearman's** correlation tests keep the nominal level for independent variables from all the distributions studied.
 
+## Data Sources
+
+No external datasets are used in this project.
+
+All samples are generated programmatically in R from
+specified probability distributions to evaluate the
+statistical properties of parametric and non-parametric tests.
+
+Fixed random seeds are used to ensure reproducibility.
+
+All simulation results and visualisations are generated
+as part of the project's analysis.
+
 ## Running the report
 
 Install the required packages:
