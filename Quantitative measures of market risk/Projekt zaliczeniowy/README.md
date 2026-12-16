@@ -36,9 +36,28 @@ Backtest period: 2015–2016, 517 trading days, 5.2 VaR exceedances expected.
 - **Both historical methods** have two exceedances on consecutive days, so their independence p-values are borderline.
 - **EWMA** adapts fastest to changes in volatility and is the only method whose exceedances are clearly independent.
 
-## Data
+## Data Sources and Licensing
 
-Daily EUR/PLN quotes from 2011 to 2018, downloaded from [Stooq](https://stooq.pl/q/?s=eurpln) and stored in `data/eurpln_d.csv`.
+Historical EUR/PLN exchange rate quotations were obtained
+from [Stooq](https://stooq.pl/q/?s=eurpln).
+
+- **Instrument:** EUR/PLN
+- **Frequency:** Daily
+- **Observation period:** 2011–2018
+
+The original financial market data are not redistributed
+within this repository due to potential redistribution
+restrictions.
+
+Instructions for obtaining the data are available
+in the [data directory](data/README.md).
+
+Returns, Value at Risk estimates, Expected Shortfall estimates,
+backtesting results and visualisations were calculated
+as part of this project.
+
+**Attribution:** Stooq – historical EUR/PLN quotations.
+Own calculations based on Stooq data.
 
 ## Running the report
 
