@@ -1,3 +1,5 @@
+![R Markdown](../../.github/badges/r-markdown.svg) ![Financial Risk](../../.github/badges/financial-risk.svg) ![Value at Risk](../../.github/badges/value-at-risk.svg) ![Expected Shortfall](../../.github/badges/expected-shortfall.svg) ![EWMA](../../.github/badges/ewma.svg) ![Backtesting](../../.github/badges/backtesting.svg)
+
 # Quantitative measures of market risk: EUR/PLN
 
 [View the full interactive HTML report](https://wwapp7.github.io/Undergraduate-projects/Quantitative%20measures%20of%20market%20risk/Projekt%20zaliczeniowy/Ilosciowe-miary-ryzyka.html)
