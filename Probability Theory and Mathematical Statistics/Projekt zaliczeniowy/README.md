@@ -1,3 +1,5 @@
+![R Markdown](../../.github/badges/r-markdown.svg) ![Monte Carlo](../../.github/badges/monte-carlo.svg) ![Central Limit Theorem](../../.github/badges/central-limit-theorem.svg) ![Hypothesis Testing](../../.github/badges/hypothesis-testing.svg) ![Stock Returns](../../.github/badges/stock-returns.svg)
+
 # Probability Theory and Mathematical Statistics – course project
 
 [View the full interactive HTML report](https://wwapp7.github.io/Undergraduate-projects/Probability%20Theory%20and%20Mathematical%20Statistics/Projekt%20zaliczeniowy/Projekt-RPiSM.html)
