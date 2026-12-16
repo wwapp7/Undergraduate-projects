@@ -1,3 +1,5 @@
+![R Markdown](../../.github/badges/r-markdown.svg) ![Resampling](../../.github/badges/resampling.svg) ![Bootstrap](../../.github/badges/bootstrap.svg) ![Confidence Intervals](../../.github/badges/confidence-intervals.svg)
+
 # Bootstrap Confidence Intervals for the Ratio of Variances
 
 [View the full PDF report](Bootstrapowe-przedzialy-ufnosci.pdf)
