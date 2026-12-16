@@ -44,6 +44,20 @@ Each surface was rendered at 220 × 220 px with every algorithm (ε = 10⁻⁵; 
 | `wyniki/` | Rendered images (`*_algorytm_*.png`), `renderowanie.csv` and `test_sfera.csv` |
 | `Sledzenie-promieni-RAA.Rmd` | Report source (R Markdown → PDF); it reads the files from `wyniki/` |
 
+## Data Sources
+
+No external datasets are required for this project.
+
+The implicit surfaces, test rays, rendered images and
+numerical benchmark results are generated programmatically
+by the project's Python scripts.
+
+The numerical methods are based on the work of Fryazinov,
+Pasko and Comninos (2009), which is referenced in the report.
+
+All experimental results presented in this project were
+generated as part of the authors' computational experiments.
+
 ## Running
 
 ```bash
