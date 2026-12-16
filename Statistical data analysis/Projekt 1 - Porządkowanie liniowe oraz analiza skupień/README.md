@@ -30,9 +30,23 @@ The report is written in Polish.
 - Outlier detection before clustering: Local Outlier Factor
 - Clustering: Ward's hierarchical clustering and k-means (3 groups)
 
-## Data
+## Data Sources and Licensing
 
-All 12 indicators come from the [Local Data Bank (BDL)](https://bdl.stat.gov.pl/bdl/start) of Statistics Poland (GUS) and cover 2022. They are stored in `data/dane.xlsx`. Each indicator is described in the report.
+All 12 socioeconomic indicators used in this analysis
+were obtained from the [Local Data Bank (BDL) of Statistics Poland (GUS)](https://bdl.stat.gov.pl/bdl/start).
+
+- **Reference year:** 2022
+- **Geographical coverage:** 20 largest cities in Poland
+- **Data file:** `data/dane.xlsx`
+- **Data license:** [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+
+The original data were processed and transformed for the
+purposes of linear ordering and cluster analysis.
+
+Detailed definitions of the indicators are provided in the report.
+
+**Attribution:** Statistics Poland (GUS), Local Data Bank,
+2022. Own calculations and visualisations based on GUS data.
 
 ## Running the report
 
