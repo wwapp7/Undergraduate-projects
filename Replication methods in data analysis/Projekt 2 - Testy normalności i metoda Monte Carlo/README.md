@@ -1,3 +1,5 @@
+![R Markdown](../../.github/badges/r-markdown.svg) ![Monte Carlo](../../.github/badges/monte-carlo.svg) ![Normality Tests](../../.github/badges/normality-tests.svg) ![Distribution Fitting](../../.github/badges/distribution-fitting.svg) ![Hypothesis Testing](../../.github/badges/hypothesis-testing.svg)
+
 # Normality Tests and the Monte Carlo Method
 
 [View the full PDF report](Testy-normalnosci-i-Monte-Carlo.pdf)
