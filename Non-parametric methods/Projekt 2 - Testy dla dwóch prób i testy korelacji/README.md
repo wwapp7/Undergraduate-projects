@@ -1,3 +1,5 @@
+![R Markdown](../../.github/badges/r-markdown.svg) ![Nonparametric Statistics](../../.github/badges/nonparametric-statistics.svg) ![Welch’s t-test](../../.github/badges/welch-s-t-test.svg) ![Mann–Whitney U](../../.github/badges/mann-whitney-u.svg) ![Pearson Correlation](../../.github/badges/pearson-correlation.svg) ![Spearman Correlation](../../.github/badges/spearman-correlation.svg)
+
 # Project 2: Two-sample and correlation tests – simulation studies
 
 [View the full interactive HTML report](https://wwapp7.github.io/Undergraduate-projects/Non-parametric%20methods/Projekt%202%20-%20Testy%20dla%20dw%C3%B3ch%20pr%C3%B3b%20i%20testy%20korelacji/Testy-dla-dwoch-prob-i-korelacji.html)
