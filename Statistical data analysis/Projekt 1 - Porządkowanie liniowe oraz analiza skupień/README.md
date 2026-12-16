@@ -46,7 +46,7 @@ install.packages(c("readxl", "dplyr", "tidyr", "ggplot2", "psych", "knitr",
 Then open `Rynki-pracy-w-miastach.Rmd` in RStudio and click **Knit**, or run:
 
 ```r
-rmarkdown::render("Rynki-pracy-w-miastach.Rmd")
+rmarkdown::render("Porzadkowanie-liniowe-oraz-analiza-skupien.Rmd")
 ```
 
 The rendered report is an HTML page with a light and dark mode, collapsible code and a table of contents. Formulas are rendered as MathML, so they display without an internet connection.
