@@ -1,10 +1,8 @@
 # Undergraduate Projects
 
-Projects completed during my Bachelor's studies in **Computer Science and Econometrics** (*Informatyka i Ekonometria*) at the **AGH University of Krakow**, Faculty of Management (2022–2025).
+Projects completed during Bachelor's studies in **Computer Science and Econometrics** (*Informatyka i Ekonometria*) at the **AGH University of Krakow**, Faculty of Management (2022–2025).
 
 The repository collects 19 projects from 14 courses, covering statistics, econometrics, simulation methods, machine learning, financial risk and software development. Each project folder has its own README with details, results and instructions for running the code.
-
-**Author:** Wiktor Wójcik (some projects were team work – co-authors are listed in each project's README)
 
 ## Contents
 
@@ -72,3 +70,7 @@ The repository collects 19 projects from 14 courses, covering statistics, econom
 - Reports are written in **Polish**. READMEs are in English.
 - **HTML** reports open directly in the browser through GitHub Pages. **PDF** reports are stored in the project folders.
 - Data sources include Statistics Poland (GUS BDL), Gapminder, the National Bank of Poland API, TSPLIB and MNIST.
+
+## Author
+
+Wiktor Wójcik (some projects were team work – co-authors are listed in each project's README)
