@@ -6,16 +6,30 @@
 
 Permutation tests compared with classical statistical tests on county-level data from two Polish voivodeships. The first part compares the distributions of four variables between the voivodeships: means, variances, skewness and kurtosis. The second part tests the significance of linear correlations between the variables within each voivodeship.
 
-## Data
+## Data Sources and Licensing
 
-The data come from the Local Data Bank of Statistics Poland (GUS BDL) and cover 42 counties of the Masovian and 36 counties of the Silesian Voivodeship. All variables are per 1 000 inhabitants:
+The analysis uses county-level data obtained from the
+[Local Data Bank (BDL) of Statistics Poland (GUS)](https://bdl.stat.gov.pl/bdl/start).
 
-- road accidents;
-- passenger cars;
-- crimes recorded by the police;
-- trailers and semi-trailers.
+- **Geographical coverage:** Masovian and Silesian voivodeships
+- **Original sample:** 78 counties
+- **Final sample:** 73 counties after outlier removal
+- **Data file:** `data/Dane_powiaty.xlsx`
+- **Data license:** [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 
-Five counties with outliers were removed (Mysłowice, Katowice, Dąbrowa Górnicza, grodziski, łosicki). The cleaning step is done in the code, so 73 counties remain: 40 Masovian and 33 Silesian.
+The dataset contains the following indicators per
+1,000 inhabitants:
+
+- Road accidents
+- Passenger cars
+- Crimes recorded by the police
+- Trailers and semi-trailers
+
+The original data were processed for statistical analysis,
+including the removal of selected outlying observations.
+
+**Attribution:** Statistics Poland (GUS), Local Data Bank.
+Own calculations and visualisations based on GUS data.
 
 ## Methods
 
