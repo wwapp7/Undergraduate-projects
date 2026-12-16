@@ -32,6 +32,14 @@ Zadania z cwiczen/
 
 Each lab has its own `.c` file with the solutions and a `.h` file with the function declarations used by the menu.
 
+## Data Sources
+
+No external datasets are required.
+
+The exercises operate on user-provided inputs,
+predefined examples or programmatically generated values
+to demonstrate fundamental programming concepts.
+
 ## Building and running
 
 The project uses Microsoft-specific functions (`scanf_s`, `gets_s`, `_getch`, `system("cls")`), so it builds on **Windows with Visual Studio** only.
