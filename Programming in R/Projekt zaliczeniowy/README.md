@@ -36,9 +36,15 @@ The app's interface is in Polish.
 <img width="686" height="200" alt="image" src="https://github.com/user-attachments/assets/b31fd9da-b758-4c04-aa8f-2f764d87b10c" />
 
 
-## Data
+## Data Sources and Licensing
 
-The `data/` folder holds daily quotes from 3 January to 30 December 2022 (Stooq CSV format: `Data, Otwarcie, Najwyzszy, Najnizszy, Zamkniecie, Wolumen`) for:
+Historical daily stock quotations were obtained from
+[Stooq](https://stooq.pl/).
+
+- **Frequency:** Daily
+- **Observation period:** 3 January – 30 December 2022
+
+The analysis covers the following eight S&P 500 companies:
 
 | Ticker | Company |
 |---|---|
@@ -51,7 +57,19 @@ The `data/` folder holds daily quotes from 3 January to 30 December 2022 (Stooq 
 | NVR | NVR |
 | TDG | TransDigm Group |
 
-These are S&P 500 companies with some of the highest per-share prices at the time. Source: [stooq.pl](https://stooq.pl).
+The original market data are not redistributed
+within this repository due to potential redistribution
+restrictions.
+
+Instructions for obtaining the required datasets are
+available in the [data directory](data/README.md).
+
+Daily log returns, correlation matrices, cluster assignments,
+silhouette scores and visualisations are calculated
+by the Shiny application.
+
+**Attribution:** Stooq – historical stock quotations.
+Own calculations and visualisations based on Stooq data.
 
 ## Project structure
 
