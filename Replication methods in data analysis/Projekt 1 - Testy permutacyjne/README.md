@@ -1,3 +1,5 @@
+![R Markdown](../../.github/badges/r-markdown.svg) ![Resampling](../../.github/badges/resampling.svg) ![Permutation Tests](../../.github/badges/permutation-tests.svg) ![Hypothesis Testing](../../.github/badges/hypothesis-testing.svg) ![Correlation Analysis](../../.github/badges/correlation-analysis.svg)
+
 # Permutation Tests – Counties of the Masovian and Silesian Voivodeships
 
 [View the full PDF report](Testy-permutacyjne.pdf)
