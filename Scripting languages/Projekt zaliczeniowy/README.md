@@ -36,9 +36,27 @@ The user interface is in Polish.
 | `chart.py` | Chart rendering (matplotlib) |
 | `trend.py` | Algorithm that finds the peaks, troughs and trend |
 
-## Data source
+## Data Sources
 
-[NBP Web API](https://api.nbp.pl/en.html), table A of average exchange rates.
+The application retrieves exchange rate data directly
+from the public [NBP Web API](https://api.nbp.pl/en.html),
+provided by the National Bank of Poland.
+
+- **Data provider:** National Bank of Poland (NBP)
+- **Data source:** Table A – average exchange rates
+- **Data format:** JSON
+- **Number of observations:** Last 100 available quotations
+
+Exchange rate data are retrieved dynamically when the
+application is used.
+
+No historical exchange rate dataset is redistributed
+within this repository.
+
+Trend detection and visualisations are generated
+by the application.
+
+**Attribution:** National Bank of Poland (NBP), Web API.
 
 ## Course
 
