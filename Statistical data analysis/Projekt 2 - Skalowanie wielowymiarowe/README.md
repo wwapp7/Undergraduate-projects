@@ -1,3 +1,5 @@
+![R Markdown](../../.github/badges/r-markdown.svg) ![Plotly](../../.github/badges/plotly.svg) ![Dimensionality Reduction](../../.github/badges/dimensionality-reduction.svg) ![Multidimensional Scaling](../../.github/badges/multidimensional-scaling.svg) ![Sammon Mapping](../../.github/badges/sammon-mapping.svg) ![Non-metric MDS](../../.github/badges/non-metric-mds.svg)
+
 # Project 2: Multidimensional scaling of labour markets in Poland's 20 largest cities
 
 [View the full interactive HTML report](https://wwapp7.github.io/Undergraduate-projects/Statistical%20data%20analysis/Projekt%202%20-%20Skalowanie%20wielowymiarowe/Skalowanie-wielowymiarowe.html)
