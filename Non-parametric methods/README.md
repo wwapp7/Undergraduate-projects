@@ -1,3 +1,10 @@
+![R Markdown](../.github/badges/r-markdown.svg)
+![Nonparametric Statistics](../.github/badges/nonparametric-statistics.svg)
+![Hypothesis Testing](../.github/badges/hypothesis-testing.svg)
+![Goodness-of-Fit](../.github/badges/goodness-of-fit.svg)
+![Correlation Analysis](../.github/badges/correlation-analysis.svg)
+![Monte Carlo](../.github/badges/monte-carlo.svg)
+
 # Non-parametric methods
 
 Two projects from the *Non-parametric methods* course. Both are sets of Monte Carlo simulation studies. Each one checks how a statistical test behaves when its assumptions hold or are violated: how often it rejects a true null hypothesis (type I error) and how well it detects a false one (power). The analyses are written in R Markdown and published as HTML reports.
