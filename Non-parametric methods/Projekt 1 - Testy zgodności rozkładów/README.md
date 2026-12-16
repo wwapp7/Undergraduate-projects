@@ -1,3 +1,5 @@
+![R Markdown](../../.github/badges/r-markdown.svg) ![Nonparametric Statistics](../../.github/badges/nonparametric-statistics.svg) ![Goodness-of-Fit](../../.github/badges/goodness-of-fit.svg) ![Monte Carlo](../../.github/badges/monte-carlo.svg) ![Statistical Power](../../.github/badges/statistical-power.svg) ![Chi-Squared Test](../../.github/badges/chi-squared-test.svg) ![Kolmogorov–Smirnov Test](../../.github/badges/kolmogorov-smirnov-test.svg)
+
 # Project 1: Goodness-of-fit tests – simulation studies
 
 [View the full interactive HTML report](https://wwapp7.github.io/Undergraduate-projects/Non-parametric%20methods/Projekt%201%20-%20Testy%20zgodno%C5%9Bci%20rozk%C5%82ad%C3%B3w/Testy-zgodnosci-rozkladow.html)
