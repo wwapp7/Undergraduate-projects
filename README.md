@@ -199,6 +199,20 @@ external resources remain subject to their respective
 licenses and terms of use. Their original sources are
 acknowledged in the relevant project documentation.
 
+### Data Availability
+
+Datasets available under appropriate open-data licenses
+are included in the repository with corresponding source
+references and license information.
+
+Where redistribution rights are restricted or cannot be
+confirmed, original datasets are not included. Instead,
+instructions for obtaining and preparing the required
+data are provided in the individual project directories.
+
+Synthetic datasets, simulation results and outputs generated
+by the projects are identified separately from third-party data.
+
 ## Author
 
 Wiktor Wójcik (some projects were team work – co-authors are listed in each project's README)
