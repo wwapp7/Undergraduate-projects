@@ -49,6 +49,22 @@ Pick the starting line-ups, then add goals, cards and substitutions. Everything 
 | `tests/LigaPilkarska.Tests` | xUnit tests for the library |
 | `dane/przykladowa-liga.xml` | Sample league data for the desktop app |
 
+## Demonstration Data
+
+The project includes a sample XML file
+(`dane/przykladowa-liga.xml`) for demonstration and testing purposes.
+
+The sample dataset is fictional. Although it uses the names
+of real football clubs and players, all match results,
+dates, schedules and performance statistics are generated
+solely to demonstrate the application's functionality.
+
+No official match database or external football statistics
+dataset is used.
+
+This project is not affiliated with or endorsed by any
+football club, player, league or governing organisation.
+
 ## Requirements
 
 - [.NET 10 SDK](https://dotnet.microsoft.com/download)
