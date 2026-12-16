@@ -1,3 +1,5 @@
+![Python](../../.github/badges/python.svg) ![NumPy](../../.github/badges/numpy.svg) ![R Markdown](../../.github/badges/r-markdown.svg) ![Scientific Computing](../../.github/badges/scientific-computing.svg) ![Ray Tracing](../../.github/badges/ray-tracing.svg) ![Affine Arithmetic](../../.github/badges/affine-arithmetic.svg) ![Octrees](../../.github/badges/octrees.svg)
+
 # Ray Tracing of Implicit Surfaces with Revised Affine Arithmetic
 
 [View the full PDF report](Sledzenie-promieni-RAA.pdf)
