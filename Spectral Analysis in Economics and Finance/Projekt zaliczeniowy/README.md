@@ -26,9 +26,30 @@ The report is written in Polish.
 - **Remainder:** after removing the trend and the annual cycle, no dominant periodicity is left. The spectrum of the remainder is concentrated at low frequencies (lag-1 autocorrelation 0.73). This reflects warm or cold spells that last several days, not another cycle.
 - **No outliers:** Rosner's test finds none.
 
-## Data
+## Data Sources and Licensing
 
-The data come from the [Daily Climate time series data](https://www.kaggle.com/datasets/sumanthvrao/daily-climate-time-series-data) dataset on Kaggle. It covers 1 461 days, from 1 January 2013 to 31 December 2016, and is stored in `data/DaneProjekt.csv`. Only the `meantemp` column (mean daily temperature in °C) is used.
+The project uses the
+[Daily Climate Time Series Data](https://www.kaggle.com/datasets/sumanthvrao/daily-climate-time-series-data)
+dataset published by Sumanth V. Rao on Kaggle.
+
+- **Original data provider:** Weather Underground
+- **Dataset publisher:** Sumanth V. Rao
+- **License declared on Kaggle:** [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
+- **Observation period:** 1 January 2013 – 31 December 2016
+- **Number of observations:** 1,461
+
+The analysis uses the mean daily temperature (`meantemp`)
+variable.
+
+The dataset is not redistributed within this repository
+due to unconfirmed redistribution rights associated with
+the original data provider.
+
+Instructions for obtaining the data are available
+in the [data directory](data/README.md).
+
+All statistical calculations and visualisations were
+produced as part of this project.
 
 ## Running the report
 
