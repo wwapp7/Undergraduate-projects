@@ -1,3 +1,11 @@
+![R Markdown](../.github/badges/r-markdown.svg)
+![Resampling](../.github/badges/resampling.svg)
+![Monte Carlo](../.github/badges/monte-carlo.svg)
+![Permutation Tests](../.github/badges/permutation-tests.svg)
+![Bootstrap](../.github/badges/bootstrap.svg)
+![Normality Tests](../.github/badges/normality-tests.svg)
+![Confidence Intervals](../.github/badges/confidence-intervals.svg)
+
 # Replication Methods in Data Analysis
 
 Projects completed for the **Replication Methods in Data Analysis** (*Metody replikacyjne w analizie danych*) course at the AGH University of Krakow, Faculty of Management (Computer Science and Econometrics, 4th semester, May–June 2024).
