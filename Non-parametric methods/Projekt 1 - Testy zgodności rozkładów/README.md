@@ -29,6 +29,18 @@ Each study varies the sample size and the parameters of the generating distribut
 - The **chi-squared test** with equiprobable classes keeps the nominal 5% level regardless of the number of classes, sample size or degrees of freedom.
 - The **two-sample Kolmogorov–Smirnov test** detects differences in location, scale and shape. It is conservative for small samples (about 1% rejections at n = 10 instead of 5%) and approaches the nominal level as the sample size grows.
 
+## Data Sources
+
+No external datasets are used in this project.
+
+All observations are generated programmatically in R
+from specified probability distributions using Monte
+Carlo simulation.
+
+Fixed random seeds are used to ensure reproducibility.
+All numerical results, tables and visualisations are
+generated as part of the project's statistical experiments.
+
 ## Running the report
 
 Install the required packages:
