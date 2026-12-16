@@ -30,18 +30,35 @@ The report is written in Polish.
 - Paired Wilcoxon signed-rank tests for 2007 vs 2010 changes
 - Spearman rank correlation
 
-## Data
+## Data Sources and Licensing
 
-All indicators come from [Gapminder](https://www.gapminder.org/data/). The list of countries and continents comes from the [`gapminder`](https://cran.r-project.org/package=gapminder) R package.
+The socioeconomic indicators used in this project were
+obtained from [Gapminder](https://www.gapminder.org/data/).
 
-The report expects these files in the `data/` folder:
+The analysis compares observations from 2007 and 2010.
 
-| File | Indicator |
-|------|-----------|
-| `gdppercapita_us_inflation_adjusted.csv` | GDP per capita (USD, inflation-adjusted) |
-| `aged_15plus_unemployment_rate_percent.csv` | Unemployment rate, age 15+ (%) |
-| `foreign_direct_investment_net_inflows_percent_of_gdp.csv` | Foreign direct investment, net inflows (% of GDP) |
-| `gini_2100.csv` | Gini coefficient |
+| Indicator | Data file |
+|---|---|
+| GDP per capita, inflation-adjusted USD | `gdppercapita_us_inflation_adjusted.csv` |
+| Unemployment rate, age 15+ | `aged_15plus_unemployment_rate_percent.csv` |
+| Foreign direct investment, net inflows (% of GDP) | `foreign_direct_investment_net_inflows_percent_of_gdp.csv` |
+| Gini coefficient | `gini_2100.csv` |
+
+Country and continent classifications are obtained from
+the [gapminder R package](https://cran.r-project.org/package=gapminder)
+developed by Jennifer Bryan.
+
+Gapminder data remain subject to the applicable licenses
+and attribution requirements of their original data providers.
+
+**Attribution:** Free data from Gapminder.
+Own calculations and visualisations based on Gapminder data.
+
+Additional information:
+
+- [Gapminder data and attribution](https://www.gapminder.org/data/)
+- [Gapminder data documentation](https://www.gapminder.org/data/documentation/)
+- [Gini coefficient methodology](https://www.gapminder.org/data/documentation/gini/)
 
 ## Running the report
 
