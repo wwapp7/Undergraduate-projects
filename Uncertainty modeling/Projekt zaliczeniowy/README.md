@@ -1,11 +1,8 @@
 # Ray Tracing of Implicit Surfaces with Revised Affine Arithmetic
 
+[View the full PDF report](Sledzenie-promieni-RAA.pdf)
+
 An implementation and comparison of three ray-tracing algorithms for procedurally defined implicit surfaces *f(x, y, z) = 0*. All three use revised affine arithmetic (RAA) to reliably discard ray segments without an intersection and to quickly narrow down segments that may contain one. The project follows the method of Fryazinov, Pasko and Comninos (2009), [*Fast Reliable Ray-tracing of Procedurally Defined Implicit Surfaces Using Revised Affine Arithmetic*](https://www.researchgate.net/publication/220868862).
-
-**Authors:** Kinga Maciasz, Wiktor Wójcik
-**Course:** Uncertainty Modelling (Modelowanie niepewności), AGH University of Krakow, Faculty of Management, May 2025
-
-📄 **Report (Polish):** [Sledzenie-promieni-RAA.pdf](Sledzenie-promieni-RAA.pdf)
 
 | Sphere | Torus | Tanglecube |
 |---|---|---|
@@ -54,3 +51,11 @@ python demo.py
 ```
 
 `demo.py` takes about 1.5 minutes on two cores. To rebuild the report, you need R with `rmarkdown`, `dplyr`, `tidyr`, `ggplot2` and `kableExtra`, the [Eisvogel](https://github.com/Wandmalfarbe/pandoc-latex-template) LaTeX template and XeLaTeX.
+
+## Course 
+
+Uncertainty Modelling (Modelowanie niepewności), AGH University of Krakow, Faculty of Management, May 2025
+
+## Authors
+
+Kinga Maciasz, Wiktor Wójcik
