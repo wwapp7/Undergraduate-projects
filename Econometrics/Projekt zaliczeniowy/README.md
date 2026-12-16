@@ -6,6 +6,23 @@
 
 An econometric study of how selected factors affect registered unemployment in Polish counties (*powiaty*). The data come from Statistics Poland (GUS) and cover all 380 counties in 2016. Starting from a linear model with four explanatory variables, the study selects variables with Hellwig's method and backward elimination, then fits and fully verifies a log-log model.
 
+## Data Sources and Licensing
+
+The analysis uses county-level statistical data obtained
+from the [Local Data Bank (BDL) of Statistics Poland (GUS)](https://bdl.stat.gov.pl/bdl/start).
+
+- **Reference year:** 2016
+- **Geographical coverage:** 380 Polish counties
+- **Data file:** `data/dane_powiaty_2016.csv`
+- **Data license:** [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+
+The original data were processed as part of the econometric
+analysis, including the construction of population-adjusted
+indicators, logarithmic transformations and observation selection.
+
+**Attribution:** Statistics Poland (GUS), Local Data Bank,
+2016. Own calculations and visualisations based on GUS data.
+
 ## Variables
 
 All variables except wages are expressed per 10,000 inhabitants.
