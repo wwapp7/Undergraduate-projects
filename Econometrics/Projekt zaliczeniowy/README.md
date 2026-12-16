@@ -1,11 +1,8 @@
 # Determinants of Unemployment in Polish Counties
 
+[View the full PDF report](Analiza-bezrobocia.pdf)
+
 An econometric study of how selected factors affect registered unemployment in Polish counties (*powiaty*). The data come from Statistics Poland (GUS) and cover all 380 counties in 2016. Starting from a linear model with four explanatory variables, the study selects variables with Hellwig's method and backward elimination, then fits and fully verifies a log-log model.
-
-**Author:** Wiktor Wójcik
-**Course:** Econometrics (Ekonometria), AGH University of Krakow, Faculty of Management, June 2024
-
-📄 **Report (Polish):** [Analiza-bezrobocia.pdf](Analiza-bezrobocia.pdf)
 
 ## Variables
 
@@ -62,3 +59,10 @@ All variables except wages are expressed per 10,000 inhabitants.
 | `data/dane_powiaty_2016.csv` | Raw county data: unemployed, feminisation ratio, marriages, average wage, REGON entities per 10,000 inhabitants, population |
 
 To rebuild the report, you need R with `rmarkdown`, `dplyr`, `tidyr`, `ggplot2`, `kableExtra`, `lmtest` and `car`. You also need the [Eisvogel](https://github.com/Wandmalfarbe/pandoc-latex-template) LaTeX template and XeLaTeX. On macOS, the `cairo_pdf` graphics device requires [XQuartz](https://www.xquartz.org).
+
+## Course
+Econometrics (Ekonometria), AGH University of Krakow, Faculty of Management, June 2024
+
+## Author 
+
+Wiktor Wójcik
