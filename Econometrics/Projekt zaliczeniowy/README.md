@@ -1,3 +1,5 @@
+![R Markdown](../../.github/badges/r-markdown.svg) ![Econometrics](../../.github/badges/econometrics.svg) ![Regression](../../.github/badges/regression.svg) ![Variable Selection](../../.github/badges/variable-selection.svg) ![Model Diagnostics](../../.github/badges/model-diagnostics.svg)
+
 # Determinants of Unemployment in Polish Counties
 
 [View the full PDF report](Analiza-bezrobocia.pdf)
