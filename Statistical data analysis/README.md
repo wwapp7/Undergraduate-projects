@@ -1,3 +1,10 @@
+![R Markdown](../.github/badges/r-markdown.svg)
+![Plotly](../.github/badges/plotly.svg)
+![Linear Ordering](../.github/badges/linear-ordering.svg)
+![Cluster Analysis](../.github/badges/cluster-analysis.svg)
+![Dimensionality Reduction](../.github/badges/dimensionality-reduction.svg)
+![Multidimensional Scaling](../.github/badges/multidimensional-scaling.svg)
+
 # Statistical data analysis
 
 Two projects from the *Statistical data analysis* course. Both study the same question: how attractive are the labour markets of Poland's 20 most populous cities? Each project uses a different family of multivariate methods. The analyses are written in R Markdown and published as interactive HTML reports.
