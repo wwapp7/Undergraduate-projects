@@ -1,7 +1,5 @@
 # Travelling Salesman Problem – Comparison of Optimisation Algorithms
-```markdown
 ![Python](../../.github/badges/python.svg) ![R Markdown](../../.github/badges/r-markdown.svg) ![Optimization](../../.github/badges/optimization.svg) ![Travelling Salesman Problem](../../.github/badges/travelling-salesman-problem.svg) ![Metaheuristics](../../.github/badges/metaheuristics.svg) ![Algorithm Benchmarking](../../.github/badges/algorithm-benchmarking.svg)
-```
 
 [View the full PDF report](Problem-komiwojazera.pdf)
 
