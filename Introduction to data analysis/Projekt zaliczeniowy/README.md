@@ -1,3 +1,5 @@
+![R Markdown](../../.github/badges/r-markdown.svg) ![Economic Analysis](../../.github/badges/economic-analysis.svg) ![Exploratory Data Analysis](../../.github/badges/exploratory-data-analysis.svg) ![Financial Crisis](../../.github/badges/financial-crisis.svg)
+
 # Impact of the 2008–2009 financial crisis on selected countries
 
 [View the full interactive HTML report](https://wwapp7.github.io/Undergraduate-projects/Introduction%20to%20data%20analysis/Projekt%20zaliczeniowy/Wplyw-kryzysu-z-lat-2008-2009.html)
