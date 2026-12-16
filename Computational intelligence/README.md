@@ -1,3 +1,11 @@
+![Python](../.github/badges/python.svg)
+![NumPy](../.github/badges/numpy.svg)
+![R Markdown](../.github/badges/r-markdown.svg)
+![Optimization](../.github/badges/optimization.svg)
+![Deep Learning](../.github/badges/deep-learning.svg)
+![Metaheuristics](../.github/badges/metaheuristics.svg)
+![Neural Networks](../.github/badges/neural-networks.svg)
+
 # Computational Intelligence
 
 Projects completed for the **Computational Intelligence** (*Inteligencja obliczeniowa*) course at the AGH University of Krakow, Faculty of Management (Computer Science and Econometrics, 5th semester, January 2025).
