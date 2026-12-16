@@ -1,0 +1,64 @@
+# Determinants of Unemployment in Polish Counties
+
+An econometric study of how selected factors affect registered unemployment in Polish counties (*powiaty*). The data come from Statistics Poland (GUS) and cover all 380 counties in 2016. Starting from a linear model with four explanatory variables, the study selects variables with Hellwig's method and backward elimination, then fits and fully verifies a log-log model.
+
+**Author:** Wiktor Wójcik
+**Course:** Econometrics (Ekonometria), AGH University of Krakow, Faculty of Management, June 2024
+
+📄 **Report (Polish):** [Analiza-bezrobocia.pdf](Analiza-bezrobocia.pdf)
+
+## Variables
+
+All variables except wages are expressed per 10,000 inhabitants.
+
+| Symbol | Variable |
+|---|---|
+| Y | Registered unemployed persons |
+| X1 | Women (derived from the feminisation ratio) |
+| X2 | Marriages contracted |
+| X3 | Average gross monthly wage (PLN) |
+| X4 | Entities in the REGON business register |
+
+## Workflow
+
+1. Descriptive statistics, scatter plots and the correlation matrix.
+2. Linear model with X1–X4 (R² = 0.224; X1 insignificant; non-normal residuals; RESET rejects the functional form).
+3. Variable selection: Hellwig's method picks {X3, X4}, while backward elimination keeps {X2, X3, X4}. The latter is used.
+4. Final log-log model of ln Y on ln X2, ln X3 and ln X4, estimated after removing 33 high-leverage counties (h > 2k/n), which leaves n = 347.
+5. Verification of the final model:
+   - R² and the catalysis effect;
+   - Doornik–Hansen normality test;
+   - t and F significance tests;
+   - omitted-variable test for X1;
+   - leverage and influence;
+   - runs test;
+   - RESET;
+   - White's test;
+   - Chow test;
+   - VIF;
+   - coincidence.
+6. Interpretation of the elasticities and a 95% prediction interval.
+
+## Main results
+
+| | Coefficient | p-value |
+|---|---|---|
+| const | 20.49 | < 0.001 |
+| ln X2 | −1.091 | < 0.001 |
+| ln X3 | −0.632 | 0.020 |
+| ln X4 | −0.756 | < 0.001 |
+
+- R² = 0.234: the model explains only a small part of the variation in unemployment.
+- The final model passes all specification tests at α = 0.05: normality, RESET, the runs test (residuals ordered by fitted values), White's test and the Chow test. VIF values are below 1.5.
+- A 1% increase in marriages, wages or registered businesses is associated with a 1.09%, 0.63% and 0.76% decrease in unemployment, respectively.
+- X2 acts as a catalyst. It is negatively correlated with X3 and X4 and barely correlated with Y, so its significance largely comes from the catalysis effect.
+
+## Files
+
+| File | Contents |
+|---|---|
+| `Analiza-bezrobocia.Rmd` | Full analysis and report source (R Markdown → PDF) |
+| `Analiza-bezrobocia.pdf` | Rendered report |
+| `data/dane_powiaty_2016.csv` | Raw county data: unemployed, feminisation ratio, marriages, average wage, REGON entities per 10,000 inhabitants, population |
+
+To rebuild the report, you need R with `rmarkdown`, `dplyr`, `tidyr`, `ggplot2`, `kableExtra`, `lmtest` and `car`. You also need the [Eisvogel](https://github.com/Wandmalfarbe/pandoc-latex-template) LaTeX template and XeLaTeX. On macOS, the `cairo_pdf` graphics device requires [XQuartz](https://www.xquartz.org).

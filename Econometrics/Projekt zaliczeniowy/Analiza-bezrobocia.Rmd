@@ -1,0 +1,715 @@
+---
+title: "Analiza wpływu wybranych czynników na bezrobocie"
+subtitle: "Model ekonometryczny dla powiatów w Polsce"
+author: "Wiktor Wójcik"
+date: "Czerwiec 2024"
+output:
+  pdf_document:
+    template: eisvogel
+    latex_engine: xelatex
+    toc: false
+    number_sections: true
+    fig_caption: true
+    pandoc_args: ["--lua-filter=wciecia.lua"]
+mainfont: "Times New Roman"
+sansfont: "Times New Roman"
+header-includes:
+  - \usepackage{polyglossia}
+  - \setdefaultlanguage{polish}
+  - \AtBeginDocument{\renewcommand{\tablename}{Tabela}}
+  - \AtBeginDocument{\renewcommand{\figurename}{Rysunek}}
+  - \usepackage{graphicx}
+  - \usepackage{float}
+  - \usepackage{placeins}
+  - \usepackage{tocloft}
+  - \usepackage{booktabs}
+  - \usepackage{colortbl}
+  - \usepackage{xcolor}
+  - \usepackage{amsmath}
+  - \renewcommand{\cftsecfont}{}
+  - \renewcommand{\cftsecpagefont}{}
+  - \setlength{\cftsubsecindent}{1.5em}
+  - \renewcommand{\cftsecleader}{\cftdotfill{\cftdotsep}}
+  - \renewcommand{\cftsubsecleader}{\cftdotfill{\cftdotsep}}
+  - \setlength{\parskip}{0.6em}
+---
+
+```{=latex}
+\begin{titlepage}
+\centering
+\vspace*{1cm}
+\includegraphics[width=0.22\textwidth]{img/logo_agh.png}
+
+\vspace{1cm}
+{\large AKADEMIA GÓRNICZO–HUTNICZA IM. STANISŁAWA STASZICA W KRAKOWIE}
+
+\vspace{0.5cm}
+{\large WYDZIAŁ ZARZĄDZANIA}
+
+\vspace{1.2cm}
+{\LARGE \textbf{Analiza wpływu wybranych czynników na bezrobocie}}
+
+\vspace{0.3cm}
+{\Large Model ekonometryczny dla powiatów w Polsce}
+
+\vspace{0.5cm}
+{\Large Ekonometria}
+
+\vfill
+\begin{flushleft}
+\Large Autor: \hfill Wiktor Wójcik \\[0.3cm]
+\Large Kierunek studiów: \hfill Informatyka i Ekonometria \\[0.3cm]
+\end{flushleft}
+\vfill
+{\textit{\large Kraków, 2024}}
+\end{titlepage}
+
+\clearpage
+\renewcommand{\contentsname}{Spis treści}
+\tableofcontents
+\clearpage
+```
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE, warning = FALSE, message = FALSE,
+                      dev = "cairo_pdf", fig.align = "center", fig.pos = "H",
+                      fig.width = 6.5, fig.height = 3.4)
+options(knitr.kable.NA = "")
+
+library(dplyr)
+library(tidyr)
+library(ggplot2)
+library(kableExtra)
+library(lmtest)
+library(car)
+
+czcionka <- "Times New Roman"
+niebieski <- "#1f5f8b"
+czerwony <- "#c0392b"
+
+theme_projekt <- function(base_size = 10.5) {
+  theme_minimal(base_size = base_size, base_family = czcionka) +
+    theme(panel.grid.minor = element_blank(),
+          strip.text = element_text(face = "bold"),
+          legend.position = "bottom")
+}
+theme_set(theme_projekt())
+update_geom_defaults("text", list(family = czcionka))
+
+przecinek <- function(s) gsub(".", ",", s, fixed = TRUE)
+g <- function(x, d = 5) {
+  s <- formatC(signif(x, d), digits = d, format = "fg", flag = "#")
+  przecinek(sub("\\.$", "", trimws(s)))
+}
+gm <- function(x, d = 6) gsub(",", "{,}", g(x, d), fixed = TRUE)
+liczba <- function(x, d = 4) formatC(x, format = "f", digits = d, big.mark = " ", decimal.mark = ",")
+pwart <- function(x) {
+  sapply(x, function(p) {
+    if (p >= 1e-4) return(liczba(p, 4))
+    w <- floor(log10(p))
+    paste0("$", sub(".", "{,}", formatC(p / 10^w, format = "f", digits = 2), fixed = TRUE), " \\cdot 10^{", w, "}$")
+  })
+}
+gwiazdki <- function(p) ifelse(p < 0.01, "***", ifelse(p < 0.05, "**", ifelse(p < 0.1, "*", "")))
+
+tabela <- function(df, podpis, align = c("l", rep("r", ncol(df) - 1)), ...) {
+  kbl(df, format = "latex", booktabs = TRUE, caption = podpis, linesep = "", align = align,
+      escape = FALSE, row.names = FALSE, ...) %>%
+    kable_styling(latex_options = c("striped", "HOLD_position"), stripe_color = "gray!12", font_size = 9)
+}
+
+surowe <- read.csv("data/dane_powiaty_2016.csv")
+dane <- with(surowe, data.frame(
+  Y = bezrobotni / ludnosc * 10000,
+  X1 = wspolczynnik_feminizacji / (wspolczynnik_feminizacji + 100) * 10000,
+  X2 = malzenstwa / ludnosc * 10000,
+  X3 = wynagrodzenie,
+  X4 = podmioty_regon_na_10tys))
+n0 <- nrow(dane)
+
+opisowe <- function(x) {
+  m <- x - mean(x)
+  q <- quantile(x, c(0.05, 0.25, 0.75, 0.95), type = 6)
+  c(srednia = mean(x), mediana = median(x), min = min(x), max = max(x), sd = sd(x),
+    cv = sd(x) / mean(x), skosnosc = mean(m^3) / mean(m^2)^1.5, kurtoza = mean(m^4) / mean(m^2)^2 - 3,
+    p05 = q[[1]], p95 = q[[4]], iqr = q[[3]] - q[[2]], braki = sum(is.na(x)))
+}
+st <- lapply(dane, opisowe)
+tabela_opisowa <- function(v) {
+  s <- st[[v]]
+  data.frame(Statystyka = c("Średnia", "Mediana", "Minimum", "Maksimum", "Odchylenie standardowe",
+                            "Współczynnik zmienności", "Skośność", "Kurtoza", "Percentyl 5\\%",
+                            "Percentyl 95\\%", "Rozstęp międzykwartylowy", "Brakujące obserwacje"),
+             `Wartość` = c(sapply(s[1:11], g), s[["braki"]]), check.names = FALSE) %>%
+    tabela(paste("Statystyki opisowe zmiennej", v), align = c("l", "r")) %>%
+    kable_styling(full_width = FALSE)
+}
+
+statystyki <- function(m) {
+  s <- summary(m); n <- nobs(m); k <- length(coef(m)); ll <- as.numeric(logLik(m))
+  f <- s$fstatistic
+  list(srednia = mean(model.response(model.frame(m))), sd = sd(model.response(model.frame(m))),
+       ssr = sum(resid(m)^2), se = s$sigma, r2 = s$r.squared, r2adj = s$adj.r.squared,
+       f = f[[1]], df1 = f[[2]], df2 = f[[3]], pf = pf(f[[1]], f[[2]], f[[3]], lower.tail = FALSE),
+       ll = ll, aic = -2 * ll + 2 * k, bic = -2 * ll + k * log(n), hqc = -2 * ll + 2 * k * log(log(n)))
+}
+tabela_modelu <- function(m, nazwy, podpis) {
+  wsp <- summary(m)$coefficients
+  data.frame(Zmienna = nazwy, `Współczynnik` = g(wsp[, 1], 6), `Błąd standardowy` = g(wsp[, 2], 6),
+             `t-Studenta` = przecinek(formatC(wsp[, 3], format = "f", digits = 3)),
+             `Wartość p` = pwart(wsp[, 4]), ` ` = gwiazdki(wsp[, 4]), check.names = FALSE) %>%
+    tabela(podpis, align = c("l", "r", "r", "r", "r", "l"))
+}
+tabela_statystyk <- function(m, podpis) {
+  s <- statystyki(m)
+  data.frame(a = c("Średnia zmiennej zależnej", "Suma kwadratów reszt", "Współczynnik $R^2$",
+                   paste0("$F(", s$df1, ", ", s$df2, ")$"), "Logarytm wiarygodności", "Kryterium bayesowskie Schwarza"),
+             b = c(g(s$srednia, 7), g(s$ssr, 7), g(s$r2, 6), g(s$f, 7), g(s$ll, 7), g(s$bic, 7)),
+             c = c("Odchylenie standardowe zmiennej zależnej", "Błąd standardowy reszt", "Skorygowany $R^2$",
+                   "Wartość p dla testu $F$", "Kryterium informacyjne Akaike", "Kryterium Hannana-Quinna"),
+             d = c(g(s$sd, 7), g(s$se, 7), g(s$r2adj, 6), pwart(s$pf), g(s$aic, 7), g(s$hqc, 7))) %>%
+    tabela(podpis, align = c("l", "r", "l", "r"), col.names = NULL)
+}
+
+doornik_hansen <- function(e) {
+  n <- length(e); e <- e - mean(e)
+  m2 <- mean(e^2); b1 <- mean(e^3) / m2^1.5; b2 <- mean(e^4) / m2^2
+  beta <- 3 * (n^2 + 27 * n - 70) * (n + 1) * (n + 3) / ((n - 2) * (n + 5) * (n + 7) * (n + 9))
+  w2 <- -1 + sqrt(2 * (beta - 1)); delta <- 1 / sqrt(log(sqrt(w2)))
+  y <- b1 * sqrt((w2 - 1) * (n + 1) * (n + 3) / (12 * (n - 2)))
+  z1 <- delta * log(y + sqrt(y^2 + 1))
+  dd <- (n - 3) * (n + 1) * (n^2 + 15 * n - 4)
+  a <- (n - 2) * (n + 5) * (n + 7) * (n^2 + 27 * n - 70) / (6 * dd)
+  c <- (n - 7) * (n + 5) * (n + 7) * (n^2 + 2 * n - 5) / (6 * dd)
+  k <- (n + 5) * (n + 7) * (n^3 + 37 * n^2 + 11 * n - 313) / (12 * dd)
+  alpha <- a + b1^2 * c; chi <- (b2 - 1 - b1^2) * 2 * k
+  z2 <- ((chi / (2 * alpha))^(1 / 3) - 1 + 1 / (9 * alpha)) * sqrt(9 * alpha)
+  stat <- z1^2 + z2^2
+  c(stat = stat, p = pchisq(stat, 2, lower.tail = FALSE))
+}
+white <- function(m, dane) {
+  x <- names(coef(m))[-1]
+  wzor <- as.formula(paste("~ (", paste(x, collapse = " + "), ")^2 +", paste0("I(", x, "^2)", collapse = " + ")))
+  bptest(m, wzor, data = dane)
+}
+pojemnosc <- function(y, X) {
+  sum(sapply(names(X), function(j) cor(y, X[[j]])^2 / sum(abs(cor(X[[j]], X)))))
+}
+test_serii <- function(e) {
+  z <- sign(e); r <- 1 + sum(diff(z) != 0); n <- length(e); n1 <- sum(z > 0); n2 <- n - n1
+  mu <- 2 * n1 * n2 / n + 1; v <- 2 * n1 * n2 * (2 * n1 * n2 - n) / (n^2 * (n - 1))
+  zs <- (r - mu) / sqrt(v)
+  c(serie = r, z = zs, p = 2 * pnorm(-abs(zs)))
+}
+chow <- function(wzor, dane, podzial) {
+  rss <- function(d) sum(resid(lm(wzor, d))^2)
+  k <- length(coef(lm(wzor, dane))); n <- nrow(dane)
+  a <- rss(dane[1:podzial, ]); b <- rss(dane[-(1:podzial), ])
+  f <- ((rss(dane) - a - b) / k) / ((a + b) / (n - 2 * k))
+  c(f = f, df1 = k, df2 = n - 2 * k, p = pf(f, k, n - 2 * k, lower.tail = FALSE))
+}
+
+m_lin <- lm(Y ~ X1 + X2 + X3 + X4, dane)
+s_lin <- statystyki(m_lin)
+dh_lin <- doornik_hansen(resid(m_lin))
+white_lin <- white(m_lin, dane)
+reset_lin <- resettest(m_lin, power = 2:3)
+m_bez_x1 <- lm(Y ~ X2 + X3 + X4, dane)
+
+logi <- log(dane)
+m_log0 <- lm(Y ~ X2 + X3 + X4, logi)
+h0 <- hatvalues(m_log0)
+prog_dzwigni <- 2 * length(coef(m_log0)) / n0
+dzwigniowe <- h0 > prog_dzwigni
+dane_k <- dane[!dzwigniowe, ]
+logi_k <- logi[!dzwigniowe, ]
+n1 <- nrow(dane_k)
+
+kombinacje <- unlist(lapply(1:4, function(i) combn(c("X1", "X2", "X3", "X4"), i, simplify = FALSE)), recursive = FALSE)
+pojemnosci <- sapply(kombinacje, function(k) pojemnosc(dane_k$Y, dane_k[, k, drop = FALSE]))
+najlepsza <- kombinacje[[which.max(pojemnosci)]]
+
+m <- lm(Y ~ X2 + X3 + X4, logi_k)
+s_m <- statystyki(m)
+wsp <- coef(m)
+e <- resid(m)
+dh <- doornik_hansen(e)
+r0 <- cor(logi_k$Y, logi_k[, c("X2", "X3", "X4")])[1, ]
+H_m <- pojemnosc(logi_k$Y, logi_k[, c("X2", "X3", "X4")])
+natezenie <- s_m$r2 - H_m
+
+dodane_x1 <- anova(m, lm(Y ~ X2 + X3 + X4 + X1, cbind(logi_k[, c("Y", "X2", "X3", "X4")], X1 = dane_k$X1)))
+dodane_lx1 <- anova(m, lm(Y ~ X2 + X3 + X4 + X1, logi_k))
+
+serie <- test_serii(e[order(fitted(m))])
+serie_y <- test_serii(e[order(logi_k$Y)])
+reset <- list(resettest(m, power = 2:3), resettest(m, power = 2), resettest(m, power = 3))
+white_m <- white(m, logi_k)
+chow_m <- chow(Y ~ X2 + X3 + X4, logi_k, floor(n1 / 2))
+vif_m <- vif(m)
+
+x_sr <- c(1, colMeans(logi_k[, c("X2", "X3", "X4")]))
+prog_log <- sum(x_sr * wsp)
+war_prog <- as.numeric(t(x_sr) %*% vcov(m) %*% x_sr + s_m$se^2)
+t_kryt <- qt(0.975, m$df.residual)
+prognoza <- exp(prog_log + 0.5 * war_prog)
+przedzial <- exp(prog_log + c(-1, 1) * t_kryt * sqrt(war_prog))
+```
+
+# Część pierwsza
+
+## Cel projektu
+
+Celem projektu jest zbadanie wpływu wybranych zmiennych na bezrobocie w Polsce.
+
+## Hipotezy badawcze
+
+Weryfikacji poddano następujące hipotezy:
+
+I.  Liczba kobiet wpływa istotnie na liczbę osób bezrobotnych w powiecie.
+II.  Liczba małżeństw zawartych w roku bieżącym ma istotny wpływ na zarejestrowaną liczbę osób bezrobotnych w powiecie.
+III.  Średnie wynagrodzenie wpływa istotnie na liczbę osób bezrobotnych w powiecie.
+IV.  Liczba przedsiębiorstw wpisanych do rejestru REGON ma istotny wpływ na liczbę bezrobotnych w powiecie.
+
+## Opis danych
+
+Dane pobrano z Głównego Urzędu Statystycznego i dotyczą one `r n0` powiatów w 2016 r. Badane zmienne, z wyjątkiem wynagrodzenia, przeliczono na 10 000 mieszkańców:
+
+I.  $Y$ – liczba zarejestrowanych bezrobotnych.
+II.  $X_1$ – liczba kobiet zamieszkałych na terenie powiatu, wyznaczona na podstawie współczynnika feminizacji (liczby kobiet na 100 mężczyzn).
+III.  $X_2$ – liczba małżeństw zawartych przez mężczyzn zamieszkałych w powiecie (lub przez kobiety w przypadku, gdy mężczyzna mieszkał za granicą).
+IV.  $X_3$ – przeciętne miesięczne wynagrodzenie brutto w powiecie (w zł).
+V.  $X_4$ – liczba podmiotów gospodarki narodowej wpisanych do rejestru REGON.
+
+## Statystyki opisowe zmiennych
+
+W tej części wstępnie zbadano charakterystyki zmiennych występujących w badaniu. Podana w tabelach kurtoza jest kurtozą nadwyżkową, czyli pomniejszoną o 3, więc dla rozkładu normalnego wynosi 0.
+
+### Zmienna objaśniana Y
+
+```{r tab-y}
+tabela_opisowa("Y")
+```
+
+Średnia jest nieco wyższa od mediany, co sugeruje prawostronną skośność danych. Potwierdza to wartość skośności, czyli `r g(st$Y["skosnosc"])`. Rozpiętość danych jest duża, od `r g(st$Y["min"])` do `r g(st$Y["max"])`, a percentyle 5% (`r g(st$Y["p05"])`) i 95% (`r g(st$Y["p95"])`) pokazują, że 90% danych także mieści się w szerokim przedziale, co wskazuje na znaczną zmienność. Przemawia za tym również odchylenie standardowe oraz współczynnik zmienności. Dodatnia kurtoza sugeruje, że rozkład jest nieco smuklejszy od normalnego, z nieco większą liczbą wartości ekstremalnych.
+
+### Zmienna objaśniająca X1
+
+```{r tab-x1}
+tabela_opisowa("X1")
+```
+
+Średnia jest bardzo zbliżona do mediany, co wskazuje na symetryczny rozkład danych, choć skośność sugeruje pewne odchylenie w prawo. Rozpiętość danych jest stosunkowo niewielka, od `r g(st$X1["min"])` do `r g(st$X1["max"])`, i podobnie jak percentyle 5% (`r g(st$X1["p05"])`) i 95% (`r g(st$X1["p95"])`) wskazuje na niewielkie zróżnicowanie, co podkreśla bardzo niski współczynnik zmienności. Kurtoza sugeruje, że rozkład jest smuklejszy od normalnego, z większą liczbą wartości odstających.
+
+### Zmienna objaśniająca X2
+
+```{r tab-x2}
+tabela_opisowa("X2")
+```
+
+Podobnie jak w przypadku zmiennej $X_1$, średnia i mediana są bardzo zbliżone, co sugeruje symetryczny rozkład danych, a wartości percentyli, kwartyli i współczynnika zmienności wskazują na małe zróżnicowanie danych. Skośność wskazuje na delikatne odchylenie w prawo, a kurtoza bliska zeru sugeruje, że pod względem liczby wartości ekstremalnych rozkład jest bliski normalnemu.
+
+### Zmienna objaśniająca X3
+
+```{r tab-x3}
+tabela_opisowa("X3")
+```
+
+W przypadku zmiennej $X_3$ średnia jest wyższa od mediany, co sugeruje prawostronną skośność rozkładu, potwierdzoną przez wysoką wartość skośności. Rozpiętość wartości jest znaczna, od `r g(st$X3["min"])` do `r g(st$X3["max"])`, a rozstęp międzykwartylowy wynosi `r g(st$X3["iqr"])`. Odchylenie standardowe oraz współczynnik zmienności wskazują na umiarkowaną zmienność danych wokół średniej. Wysoka kurtoza sugeruje, że rozkład jest leptokurtyczny, z większą liczbą wartości odstających.
+
+### Zmienna objaśniająca X4
+
+```{r tab-x4}
+tabela_opisowa("X4")
+```
+
+Średnia jest wyższa od mediany, co wskazuje na prawostronną skośność rozkładu, potwierdzoną wysoką wartością skośności. Rozpiętość wartości jest znaczna, od `r g(st$X4["min"])` do `r g(st$X4["max"])`, a rozstęp międzykwartylowy wynosi `r g(st$X4["iqr"])`, co wskazuje na znaczące zróżnicowanie w środkowych 50% danych. Odchylenie standardowe oraz współczynnik zmienności świadczą o dużej zmienności danych wokół średniej. Wysoka kurtoza sugeruje, że rozkład jest leptokurtyczny, co oznacza obecność większej liczby wartości ekstremalnych. Percentyle 5% i 95% pokazują, że 90% danych mieści się w szerokim przedziale, co podkreśla dużą zmienność.
+
+## Wykresy zależności
+
+Na rysunku 1 przedstawiono wykresy zależności między zmienną objaśnianą a każdą ze zmiennych objaśniających.
+
+```{r rys-rozrzut, fig.cap = "Wykresy rozrzutu zmiennej objaśnianej względem zmiennych objaśniających", fig.height = 4.6}
+dane %>%
+  pivot_longer(X1:X4, names_to = "zmienna", values_to = "x") %>%
+  ggplot(aes(x, Y)) +
+  geom_point(shape = 21, colour = niebieski, fill = alpha(niebieski, 0.25), size = 1.4) +
+  facet_wrap(~ zmienna, scales = "free_x") +
+  scale_x_continuous(labels = function(x) liczba(x, 0)) +
+  scale_y_continuous(labels = function(x) liczba(x, 0)) +
+  labs(x = NULL, y = "Y")
+```
+
+## Macierz korelacji
+
+```{r rys-korelacje, fig.cap = "Macierz korelacji zmiennych", fig.height = 3.6, fig.width = 4.8}
+korelacje <- cor(dane)
+as.data.frame(as.table(korelacje)) %>%
+  mutate(Var1 = factor(Var1, levels = rev(names(dane))), Var2 = factor(Var2, levels = names(dane))) %>%
+  ggplot(aes(Var2, Var1, fill = Freq)) +
+  geom_tile(colour = "white") +
+  geom_text(aes(label = liczba(Freq, 2)), size = 3.2) +
+  scale_fill_gradient2(low = niebieski, mid = "white", high = czerwony, limits = c(-1, 1), name = NULL,
+                       labels = function(x) liczba(x, 1)) +
+  coord_equal() +
+  labs(x = NULL, y = NULL) +
+  theme(panel.grid = element_blank(), legend.position = "right")
+```
+
+Wszystkie zmienne objaśniające są ujemnie skorelowane ze zmienną objaśnianą. Ponadto wartości bezwzględne tych korelacji nie przekraczają `r liczba(max(abs(korelacje[1, -1])), 2)` (najsilniejsza jest korelacja z $X_4$), co wskazuje na słabe zależności i może być problematyczne przy tworzeniu modelu. Oprócz tego macierz korelacji wskazuje na wysoką współzależność zmiennych $X_1$ oraz $X_4$ (`r liczba(korelacje["X1", "X4"], 2)`), a także na umiarkowaną korelację między zmiennymi $X_3$ i $X_4$ oraz $X_1$ i $X_3$. Wysokie zależności między zmiennymi objaśniającymi nie są pożądane przy tworzeniu modelu i powinny zostać wyeliminowane, czym zajęto się w dalszej części pracy.
+
+# Część druga
+
+Analizę rozpoczęto od oszacowania modelu ściśle liniowego.
+
+## Szacowanie parametrów modelu ściśle liniowego
+
+```{r tab-lin}
+tabela_modelu(m_lin, c("Stała", "$X_1$", "$X_2$", "$X_3$", "$X_4$"), "Model ściśle liniowy")
+tabela_statystyk(m_lin, "Statystyki modelu ściśle liniowego")
+```
+
+Model ma więc postać:
+$$
+\hat{Y} = `r gm(coef(m_lin)[1], 6)` - `r gm(-coef(m_lin)[2], 6)` X_1 - `r gm(-coef(m_lin)[3], 6)` X_2 - `r gm(-coef(m_lin)[4], 6)` X_3 - `r gm(-coef(m_lin)[5], 6)` X_4.
+$$
+
+## Analiza modelu
+
+Model ściśle liniowy ma sporo wad. Po pierwsze zmienna $X_1$ nie jest istotna, a więc nie ma realnego wpływu na wartość zmiennej objaśnianej. Oprócz tego współczynnik determinacji $R^2$ jest stosunkowo niski. Dodatkowe testy wskazują również na inne mankamenty modelu ściśle liniowego:
+
+I.  Reszty nie mają rozkładu normalnego (test Doornika-Hansena, $p$ = `r pwart(dh_lin["p"])`).
+II.  Homoskedastyczność składnika losowego można przyjąć tylko na poziomie istotności 1% (test White'a, $p$ = `r liczba(white_lin$p.value, 4)`).
+III.  Test RESET Ramseya sugeruje błędną postać modelu ($p$ = `r liczba(reset_lin$p.value, 4)`).
+IV.  W danych znajdują się obserwacje wpływowe, które istotnie wpływają na rzetelność modelu.
+
+## Redukcja liczby zmiennych
+
+Wyniki modelu ściśle liniowego wskazują na potrzebę redukcji liczby zmiennych objaśniających, którą przeprowadzono na dwa sposoby.
+
+### Metoda Hellwiga
+
+Metoda Hellwiga polega na obliczeniu integralnej pojemności informacyjnej dla każdej z $2^m - 1$ kombinacji zmiennych objaśniających. Jest to suma indywidualnych pojemności informacyjnych zmiennych uwzględnionych w kombinacji. Po obliczeniu wszystkich takich wartości wybiera się kombinację o największej integralnej pojemności informacyjnej.
+
+Obliczenia przeprowadzono na próbie `r n1` powiatów, z której usunięto obserwacje dźwigniowe (zob. część trzecia). Wynikiem metody Hellwiga była kombinacja:
+
+```{r tab-hellwig}
+data.frame(a = c("Kombinacja", "Integralna pojemność informacyjna"),
+           b = c(paste0("$X_", sub("X", "", najlepsza), "$", collapse = ", "), g(max(pojemnosci), 7))) %>%
+  tabela("Wynik metody Hellwiga", align = c("l", "r"), col.names = NULL) %>%
+  kable_styling(full_width = FALSE)
+```
+
+### Metoda krokowa wsteczna
+
+Metoda krokowa wsteczna polega na rozpoczęciu analizy od pełnego modelu zawierającego wszystkie potencjalne zmienne, a następnie stopniowym usuwaniu najmniej istotnych zmiennych, aż do uzyskania modelu, w którym wszystkie zmienne są statystycznie istotne. Proces ten pozwala na wyeliminowanie nadmiarowych zmiennych i uzyskanie bardziej oszczędnego i efektywnego modelu.
+
+W przypadku badanego modelu już po usunięciu zmiennej $X_1$ w pierwszym kroku wszystkie pozostałe zmienne objaśniające są statystycznie istotne (najwyższa wartość $p$ wynosi `r liczba(max(summary(m_bez_x1)$coefficients[-1, 4]), 4)`). Według metody krokowej wstecznej najlepszą kombinacją zmiennych objaśniających jest zatem: $X_2$, $X_3$, $X_4$.
+
+### Wnioski
+
+Mimo że metoda Hellwiga wskazuje kombinację $\{X_3, X_4\}$, zdecydowano się na zbiór $\{X_2, X_3, X_4\}$ otrzymany metodą krokową wsteczną. Metoda Hellwiga skupia się bowiem na jak największej pojemności informacyjnej modelu, a metoda krokowa na istotności zmiennych objaśniających. W tym badaniu przyjęto drugie z kryteriów, kontynuując prace na trzech zmiennych.
+
+# Część trzecia
+
+W celu możliwie największego poprawienia modelu usunięto zmienną $X_1$, a następnie zlogarytmowano wszystkie zmienne, łącznie z objaśnianą. Ponadto po pierwszym oszacowaniu modelu logarytmicznego usunięto `r sum(dzwigniowe)` obserwacje dźwigniowe, czyli takie, dla których wartość dźwigni $h_{ii}$ przekraczała $2k/n$ = `r liczba(prog_dzwigni, 4)`. W modelu pozostawiono zmienną $X_2$ mimo niskiego współczynnika zmienności (`r liczba(st$X2["cv"], 3)`) ze względu na jej wysoką istotność w ostatecznym modelu.
+
+## Ostateczny model
+
+```{r tab-model}
+tabela_modelu(m, c("Stała", "$\\ln X_2$", "$\\ln X_3$", "$\\ln X_4$"), "Model ostateczny")
+tabela_statystyk(m, "Statystyki modelu ostatecznego")
+```
+
+Ostateczny model ma więc postać:
+$$
+\ln \hat{Y} = `r gm(wsp[1], 6)` - `r gm(-wsp[2], 6)` \ln X_2 - `r gm(-wsp[3], 6)` \ln X_3 - `r gm(-wsp[4], 6)` \ln X_4.
+$$
+
+We wszystkich testach przeprowadzonych w dalszej analizie modelu przyjęto poziom istotności $\alpha = 0{,}05$.
+
+## Współczynnik R kwadrat
+
+Współczynnik $R^2$ w regresji służy jako miara rozproszenia punktów danych wokół dopasowanej linii regresji. Jest to część wariancji zmiennej zależnej, którą można wyjaśnić za pomocą zmiennych niezależnych. Skorygowany $R^2$ ma podobną interpretację, ale uwzględnia liczbę zmiennych w modelu (Manisha Keer, 2023).
+
+```{r tab-r2}
+data.frame(a = c("Współczynnik $R^2$", "Skorygowany $R^2$"), b = c(g(s_m$r2, 6), g(s_m$r2adj, 6))) %>%
+  tabela("Współczynniki $R^2$", align = c("l", "r"), col.names = NULL) %>%
+  kable_styling(full_width = FALSE)
+```
+
+W stosunku do modelu ściśle liniowego wartości $R^2$ oraz skorygowanego $R^2$ minimalnie wzrosły, jednak nie można ich wprost porównywać ze względu na inną zmienną objaśnianą. Oznacza to, że model nadal w niewielkim stopniu opisuje $Y$, co sugeruje potrzebę wybrania innych zmiennych do modelu.
+
+## Efekt katalizy
+
+Efekt katalizy występuje wtedy, gdy jedna ze zmiennych objaśniających, nazywana katalizatorem, zawyża współczynnik determinacji nie dzięki swojemu związkowi ze zmienną objaśnianą, lecz dzięki układowi korelacji z innymi zmiennymi objaśniającymi (Gajdowska). Po ujednoliceniu znaków tak, aby wszystkie korelacje ze zmienną objaśnianą były dodatnie, w parze zmiennych $X_i, X_j$ o korelacjach $r_i \le r_j$ ze zmienną objaśnianą zmienna $X_i$ jest katalizatorem, jeżeli $r_{ij} < 0$ lub $r_{ij} > r_i / r_j$.
+
+W badanym modelu katalizatorem jest zmienna $X_2$. Jej korelacja ze zmienną objaśnianą jest bardzo słaba (`r liczba(r0["X2"], 3)`), a w parach regularnych z $X_3$ i $X_4$ jest ona z tymi zmiennymi skorelowana ujemnie. Natężenie efektu katalizy, czyli różnica między $R^2$ a integralną pojemnością informacyjną, wynosi `r g(natezenie, 6)`, natomiast względne natężenie efektu katalizy wynosi `r g(natezenie / s_m$r2, 6)`. Oznacza to, że istotność zmiennej $X_2$ w modelu w znacznej mierze wynika z efektu katalizy.
+
+## Normalność rozkładu składnika losowego
+
+\begin{center}
+\begin{tabular}{rl}
+$H_0$: & składnik losowy ma rozkład normalny, \\
+$H_1$: & składnik losowy nie ma rozkładu normalnego.
+\end{tabular}
+\end{center}
+
+```{r rys-reszty, fig.cap = "Rozkład reszt modelu ostatecznego na tle rozkładu normalnego", fig.height = 3.2}
+ggplot(data.frame(e = e), aes(e)) +
+  geom_histogram(aes(y = after_stat(density)), bins = 20, fill = alpha(niebieski, 0.45), colour = "white") +
+  stat_function(fun = dnorm, args = list(mean = 0, sd = sqrt(mean(e^2))), colour = czerwony, linewidth = 0.8) +
+  scale_x_continuous(labels = function(x) liczba(x, 1)) +
+  scale_y_continuous(labels = function(x) liczba(x, 1)) +
+  labs(x = "Reszta", y = "Gęstość")
+```
+
+```{r tab-normalnosc}
+data.frame(Test = "Doornika-Hansena", Statystyka = g(dh["stat"], 5), `Wartość p` = liczba(dh["p"], 5), check.names = FALSE) %>%
+  tabela("Test normalności reszt modelu") %>%
+  kable_styling(full_width = FALSE)
+```
+
+Wartość $p$ przeprowadzonego testu nie daje podstaw do odrzucenia hipotezy o normalności rozkładu reszt. Normalność nie jest niezbędna do oszacowania modelu metodą najmniejszych kwadratów, ale wpływa na wiarygodność weryfikacji istotności otrzymanych parametrów. Testy $t$-Studenta oraz $F$ są odporne na niewielkie odchylenia od normalności, jednak w przypadku znacznego naruszenia tego założenia ich wyniki mogą być zaburzone (Ampuła, 2015).
+
+## Istotność zmiennych
+
+Po estymacji parametrów ostatecznego modelu otrzymano następujące wyniki dla pojedynczych zmiennych:
+
+```{r tab-istotnosc}
+wsp_t <- summary(m)$coefficients[-1, ]
+data.frame(Zmienna = c("$\\ln X_2$", "$\\ln X_3$", "$\\ln X_4$"), `Współczynnik` = g(wsp_t[, 1], 6),
+           `Błąd standardowy` = g(wsp_t[, 2], 6), `t-Studenta` = przecinek(formatC(wsp_t[, 3], format = "f", digits = 3)),
+           `Wartość p` = pwart(wsp_t[, 4]), ` ` = gwiazdki(wsp_t[, 4]), check.names = FALSE) %>%
+  tabela("Wyniki testu istotności pojedynczych zmiennych objaśniających", align = c("l", "r", "r", "r", "r", "l"))
+```
+
+Wyniki te uzyskano za pomocą testu istotności o rozkładzie $t$-Studenta z hipotezami:
+
+\begin{center}
+\begin{tabular}{rl}
+$H_0$: & $\beta_i = 0$ (zmienna jest nieistotna), \\
+$H_1$: & $\beta_i \neq 0$ (zmienna jest istotna).
+\end{tabular}
+\end{center}
+
+Na podstawie wartości $p$ można stwierdzić, że każda ze zmiennych jest istotna. Oznacza to, że każdy z wybranych czynników ma statystycznie istotny wpływ na zmienną objaśnianą.
+
+Przeprowadzono również test $F$ łącznej istotności wszystkich zmiennych objaśniających z hipotezami:
+
+\begin{center}
+\begin{tabular}{rl}
+$H_0$: & wszystkie zmienne są nieistotne, \\
+$H_1$: & co najmniej jedna ze zmiennych jest istotna.
+\end{tabular}
+\end{center}
+
+```{r tab-f}
+data.frame(a = c(paste0("$F(", s_m$df1, ", ", s_m$df2, ")$"), "Wartość p"), b = c(g(s_m$f, 7), pwart(s_m$pf))) %>%
+  tabela("Test łącznej istotności zmiennych objaśniających", align = c("l", "r"), col.names = NULL) %>%
+  kable_styling(full_width = FALSE)
+```
+
+Również ten test wskazuje na odrzucenie hipotezy $H_0$.
+
+## Test zmiennych dodanych
+
+Jedyną zmienną pominiętą w modelu ostatecznym jest zmienna $X_1$. Słuszność tej decyzji sprawdzono za pomocą testu zmiennych dodanych. Ponieważ wszystkie zmienne w ostatecznym modelu zostały zlogarytmowane, test przeprowadzono zarówno dla pierwotnej zmiennej, jak i dla jej logarytmu.
+
+\begin{center}
+\begin{tabular}{rl}
+$H_0$: & dodana zmienna jest nieistotna, \\
+$H_1$: & dodana zmienna jest istotna.
+\end{tabular}
+\end{center}
+
+```{r tab-dodane}
+data.frame(Zmienna = c("$X_1$", "$\\ln X_1$"),
+           `$F(1, 342)$` = g(c(dodane_x1$F[2], dodane_lx1$F[2]), 6),
+           `Wartość p` = liczba(c(dodane_x1$`Pr(>F)`[2], dodane_lx1$`Pr(>F)`[2]), 6), check.names = FALSE) %>%
+  tabela("Test zmiennych dodanych") %>%
+  kable_styling(full_width = FALSE)
+```
+
+W obu przypadkach test wskazuje na brak istotności pominiętej zmiennej. Oznacza to, że usunięcie tej zmiennej było dobrą decyzją.
+
+## Obserwacje odstające
+
+```{r rys-dzwignia, fig.cap = "Wartości dźwigni i wpływu obserwacji w modelu ostatecznym", fig.height = 3.6}
+h <- hatvalues(m)
+data.frame(obs = seq_along(h), `Dźwignia` = h, `Wpływ` = e * h / (1 - h), check.names = FALSE) %>%
+  pivot_longer(-obs) %>%
+  ggplot(aes(obs, value)) +
+  geom_hline(yintercept = 0, colour = "grey60") +
+  geom_segment(aes(xend = obs, yend = 0), colour = niebieski, linewidth = 0.35) +
+  facet_wrap(~ name, ncol = 1, scales = "free_y") +
+  scale_y_continuous(labels = function(x) liczba(x, 3)) +
+  labs(x = "Numer obserwacji", y = NULL)
+```
+
+Nawet po wstępnym usunięciu obserwacji dźwigniowych w modelu nadal znajdują się odstające rekordy mające wpływ na jakość regresji liniowej. Mają one jednak mniejszy wpływ niż obserwacje usunięte przed oszacowaniem tego modelu, dlatego nie redukowano dalej liczby danych, choć mogłoby to dodatkowo poprawić model.
+
+## Test liczby serii
+
+W celu przeprowadzenia testu serii reszty uporządkowano według wartości dopasowanych przez model. Uporządkowanie według zmiennej objaśnianej nie jest właściwe, ponieważ przy niskim $R^2$ reszty są z nią silnie skorelowane (`r liczba(cor(e, logi_k$Y), 2)`), co niezależnie od postaci modelu prowadzi do bardzo małej liczby serii (w tym przypadku `r serie_y["serie"]`).
+
+\begin{center}
+\begin{tabular}{rl}
+$H_0$: & postać modelu jest dobrze dobrana, \\
+$H_1$: & postać modelu jest źle dobrana.
+\end{tabular}
+\end{center}
+
+```{r tab-serie}
+data.frame(a = c("Liczba serii", "Statystyka $Z$", "Wartość p"),
+           b = c(serie["serie"], liczba(serie["z"], 5), liczba(serie["p"], 5))) %>%
+  tabela("Test liczby serii", align = c("l", "r"), col.names = NULL) %>%
+  kable_styling(full_width = FALSE)
+```
+
+Wartość $p$ testu serii nie daje podstaw do odrzucenia hipotezy $H_0$, co sugeruje, że postać modelu jest dobrze dobrana.
+
+## Test RESET
+
+Poprawność dobranej postaci modelu sprawdzono również za pomocą testu RESET Ramseya.
+
+\begin{center}
+\begin{tabular}{rl}
+$H_0$: & postać modelu jest poprawna, \\
+$H_1$: & postać modelu nie jest poprawna.
+\end{tabular}
+\end{center}
+
+W tym celu do modelu dodano kwadrat wartości dopasowanych, ich sześcian oraz obie te zmienne jednocześnie:
+
+```{r tab-reset}
+data.frame(Wariant = c("kwadrat i sześcian", "tylko kwadrat", "tylko sześcian"),
+           `Statystyka F` = sapply(reset, function(t) g(t$statistic, 6)),
+           `Wartość p` = sapply(reset, function(t) liczba(t$p.value, 3)), check.names = FALSE) %>%
+  tabela("Test RESET") %>%
+  kable_styling(full_width = FALSE)
+```
+
+W przypadku każdego z wariantów testu RESET wartość $p$ nie daje podstaw do odrzucenia hipotezy $H_0$. Na tej podstawie można sądzić, że model ma poprawną postać.
+
+## Test heteroskedastyczności
+
+Gdy wariancja składnika losowego zmienia się wraz ze zmianą wartości zmiennych objaśniających, mówi się o heteroskedastyczności. W jej obecności estymatory współczynników regresji pozostają nieobciążone, ale błędy standardowe, a co za tym idzie testy istotności i przedziały ufności, są nieprawidłowe (Cohen i in., 2003). W celu sprawdzenia, czy w danych występuje heteroskedastyczność, przeprowadzono test White'a.
+
+\begin{center}
+\begin{tabular}{rl}
+$H_0$: & składnik losowy jest homoskedastyczny, \\
+$H_1$: & składnik losowy jest heteroskedastyczny.
+\end{tabular}
+\end{center}
+
+```{r tab-white}
+data.frame(a = c(paste0("Statystyka $\\chi^2(", white_m$parameter, ")$"), "Wartość p"),
+           b = c(g(white_m$statistic, 8), liczba(white_m$p.value, 6))) %>%
+  tabela("Test White'a na heteroskedastyczność", align = c("l", "r"), col.names = NULL) %>%
+  kable_styling(full_width = FALSE)
+```
+
+Przy wszystkich najczęściej stosowanych poziomach istotności wartość $p$ nie daje podstaw do odrzucenia hipotezy $H_0$, czyli składnik losowy modelu jest homoskedastyczny. Wymienione powyżej niepożądane skutki heteroskedastyczności nie występują więc w tym modelu.
+
+## Test Chowa
+
+Dane pochodzą ze wszystkich powiatów, więc nie ma oczywistego sposobu ich podziału na dwie grupy. W celu przeprowadzenia testu stabilności modelu podzielono więc wszystkie rekordy w połowie (`r floor(n1 / 2)` i `r n1 - floor(n1 / 2)` obserwacji) i na tych podzbiorach przeprowadzono test Chowa.
+
+\begin{center}
+\begin{tabular}{rl}
+$H_0$: & model jest stabilny, \\
+$H_1$: & model nie jest stabilny.
+\end{tabular}
+\end{center}
+
+```{r tab-chow}
+data.frame(a = c(paste0("$F(", chow_m["df1"], ", ", chow_m["df2"], ")$"), "Wartość p"),
+           b = c(g(chow_m["f"], 6), liczba(chow_m["p"], 4))) %>%
+  tabela("Test Chowa", align = c("l", "r"), col.names = NULL) %>%
+  kable_styling(full_width = FALSE)
+```
+
+Nie ma więc podstaw do odrzucenia hipotezy $H_0$, a co za tym idzie model jest stabilny, tzn. może zostać wykorzystany do opisu obu podzbiorów danych.
+
+## Współliniowość
+
+Do oceny współliniowości wykorzystano współczynniki inflacji wariancji (VIF). Przyjmują one wartości większe lub równe 1, a wartości powyżej 10 mogą wskazywać na problem współliniowości.
+
+```{r tab-vif}
+data.frame(Zmienna = c("$\\ln X_2$", "$\\ln X_3$", "$\\ln X_4$"), VIF = liczba(vif_m, 3)) %>%
+  tabela("Ocena współliniowości") %>%
+  kable_styling(full_width = FALSE)
+```
+
+Żadna z wartości nie wskazuje na potencjalny problem współliniowości, a wręcz przeciwnie, niewiele różnią się one od wartości minimalnej, jaką może przyjąć VIF.
+
+## Koincydencja
+
+Koincydencja polega na zgodności znaku parametru przy zmiennej objaśniającej ze znakiem jej korelacji ze zmienną objaśnianą. W przypadku badanego modelu:
+
+```{r tab-koincydencja}
+znak <- function(x) ifelse(x > 0, "+", "–")
+data.frame(Zmienna = c("$X_2$", "$X_3$", "$X_4$"), `Znak parametru` = znak(wsp[-1]),
+           `Znak korelacji ze zmienną objaśnianą` = znak(r0),
+           Koincydencja = ifelse(sign(wsp[-1]) == sign(r0), "Tak", "Nie"), check.names = FALSE) %>%
+  tabela("Koincydencja", align = c("l", "c", "c", "c")) %>%
+  kable_styling(full_width = FALSE)
+```
+
+Wszystkie zmienne objaśniające spełniają warunek koincydencji.
+
+## Interpretacja parametrów modelu
+
+Ostateczny model ma postać:
+$$
+\ln \hat{Y} = `r gm(wsp[1], 6)` - `r gm(-wsp[2], 6)` \ln X_2 - `r gm(-wsp[3], 6)` \ln X_3 - `r gm(-wsp[4], 6)` \ln X_4,
+$$
+czyli:
+
+```{r tab-parametry}
+data.frame(t(g(wsp, 6))) %>%
+  setNames(c("$\\beta_0$", "$\\beta_1$", "$\\beta_2$", "$\\beta_3$")) %>%
+  tabela("Wartości estymatorów parametrów ostatecznego modelu", align = rep("c", 4)) %>%
+  kable_styling(full_width = FALSE)
+```
+
+Interpretacje tych parametrów są następujące:
+
+I.  $\beta_0$ – gdy $\ln X_2$, $\ln X_3$ i $\ln X_4$ są równe 0, czyli gdy $X_2 = X_3 = X_4 = 1$, wartość $\ln Y$ wynosi `r g(wsp[1], 6)`. Wartości takie leżą jednak daleko poza zakresem danych, więc parametr ten nie ma sensownej interpretacji ekonomicznej.
+II.  $\beta_1$ – jeżeli wartość zmiennej $X_2$ wzrośnie o 1%, to $Y$ zmaleje średnio o około `r g(-wsp[2], 6)`%, przy pozostałych zmiennych niezmienionych.
+III.  $\beta_2$ – wzrost wartości zmiennej $X_3$ o 1% spowoduje średnio spadek wartości $Y$ o około `r g(-wsp[3], 6)`%.
+IV.  $\beta_3$ – interpretacja jest analogiczna jak w przypadku dwóch poprzednich parametrów, tj. wzrost wartości zmiennej $X_4$ o 1% spowoduje średnio spadek wartości $Y$ o około `r g(-wsp[4], 6)`%.
+
+## Predykcja wraz z 95% przedziałem predykcji
+
+Ostatnim krokiem było wyznaczenie prognozy zmiennej objaśnianej dla średnich wartości logarytmów zmiennych objaśniających ujętych w modelu wraz z 95% przedziałem predykcji. Prognoza punktowa wynosi:
+$$
+Y_p = `r gm(prognoza, 6)`,
+$$
+a przedział predykcji:
+$$
+(`r gm(przedzial[1], 6)`;\ `r gm(przedzial[2], 6)`).
+$$
+Oznacza to, że z prawdopodobieństwem 95% liczba zarejestrowanych bezrobotnych na 10 000 mieszkańców w powiecie o takich wartościach zmiennych objaśniających mieści się w powyższym przedziale.
+
+# Podsumowanie
+
+W trakcie badania potwierdzono wszystkie hipotezy badawcze z wyjątkiem pierwszej, tzn. nie potwierdzono, że liczba kobiet wpływa istotnie na liczbę osób bezrobotnych w powiecie. Ponadto za pomocą dostępnych narzędzi, takich jak transformacje zmiennych, usunięcie zmiennej nieistotnej oraz usunięcie obserwacji dźwigniowych, udało się znacznie poprawić niektóre aspekty modelu wyjściowego, takie jak normalność reszt, homoskedastyczność oraz poprawność postaci modelu według testu RESET i testu serii. Mimo to model ostateczny ma swoje wady, takie jak:
+
+I.  Stosunkowo niski współczynnik determinacji $R^2$.
+II.  Mały współczynnik zmienności zmiennej $X_2$ oraz niewiele większy zmiennej $X_3$.
+III.  Występowanie efektu katalizy – istotność zmiennej $X_2$, a więc i potwierdzenie hipotezy II, w znacznej mierze wynika z jej ujemnej korelacji z pozostałymi zmiennymi objaśniającymi, a nie z jej bezpośredniego związku z bezrobociem.
+IV.  Słaba integralna pojemność informacyjna wybranej kombinacji zmiennych.
+
+W celu poprawienia wspomnianych wad należałoby najprawdopodobniej rozszerzyć badanie o inne zmienne objaśniające.
+
+# Bibliografia {-}
+
+Ampuła, D. (2015). Wartości resztowe w procesie regresji. Wojskowy Instytut Techniczny Uzbrojenia.
+
+Cohen, J., Cohen, P., West, S. G., Aiken, L. S. (2003). *Applied multiple regression/correlation analysis for the behavioral sciences*. Mahwah, New Jersey: Lawrence Erlbaum Associates.
+
+Gajdowska, M. (b.d.). *Badanie efektu katalizy w modelu ekonometrycznym*. Gliwice: Katedra Zarządzania i Inżynierii Bezpieczeństwa, Politechnika Śląska.
+
+Manisha Keer, D. H. (2023). Goodness of Fit for Linear Regression using R squared and Adjusted R-Squared. *International Journal of Research Publication and Reviews*.
