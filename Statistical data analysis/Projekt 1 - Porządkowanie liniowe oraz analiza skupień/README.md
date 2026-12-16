@@ -1,3 +1,5 @@
+![R Markdown](../../.github/badges/r-markdown.svg) ![Linear Ordering](../../.github/badges/linear-ordering.svg) ![TOPSIS](../../.github/badges/topsis.svg) ![Hellwig’s Method](../../.github/badges/hellwig-s-method.svg) ![Cluster Analysis](../../.github/badges/cluster-analysis.svg) ![Ward’s Method](../../.github/badges/ward-s-method.svg) ![K-means](../../.github/badges/k-means.svg)
+
 # Project 1: Linear ordering and cluster analysis of labour markets in Poland's 20 largest cities
 
 [View the full interactive HTML report](https://wwapp7.github.io/Undergraduate-projects/Statistical%20data%20analysis/Projekt%201%20-%20Porza%CC%A8dkowanie%20liniowe%20oraz%20analiza%20skupien%CC%81/Porzadkowanie-liniowe-oraz-analiza-skupien.html)
