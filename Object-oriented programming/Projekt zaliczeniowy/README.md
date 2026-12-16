@@ -1,3 +1,5 @@
+![C#](../../.github/badges/csharp.svg) ![.NET](../../.github/badges/dotnet.svg) ![WPF](../../.github/badges/wpf.svg) ![Desktop Applications](../../.github/badges/desktop-applications.svg) ![Object-Oriented Programming](../../.github/badges/object-oriented-programming.svg) ![Unit Testing](../../.github/badges/unit-testing.svg) ![XML](../../.github/badges/xml.svg)
+
 # Football League Manager (Liga piłkarska)
 
 A C# project created for an object-oriented programming course. It models a football league and comes with a WPF desktop app for managing it.
