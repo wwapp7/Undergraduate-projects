@@ -1,0 +1,74 @@
+# Undergraduate Projects
+
+Projects completed during my Bachelor's studies in **Computer Science and Econometrics** (*Informatyka i Ekonometria*) at the **AGH University of Krakow**, Faculty of Management (2022–2025).
+
+The repository collects 19 projects from 14 courses, covering statistics, econometrics, simulation methods, machine learning, financial risk and software development. Each project folder has its own README with details, results and instructions for running the code.
+
+**Author:** Wiktor Wójcik (some projects were team work – co-authors are listed in each project's README)
+
+## Contents
+
+- [🧠 Computational Intelligence and Scientific Computing](#-computational-intelligence-and-scientific-computing)
+- [📊 Statistics, Econometrics and Data Analysis](#-statistics-econometrics-and-data-analysis)
+- [🎲 Simulation and Resampling Methods](#-simulation-and-resampling-methods)
+- [💹 Finance and Risk](#-finance-and-risk)
+- [💻 Software Development](#-software-development)
+
+## 🧠 Computational Intelligence and Scientific Computing
+
+| Project | Course | Description | Tech | Report |
+|---|---|---|---|---|
+| [Travelling Salesman Problem](Computational%20intelligence/Projekt%201%20-%20Problem%20komiwojaz%CC%87era) | Computational intelligence | Seven heuristics and metaheuristics (simulated annealing, tabu search, genetic and ant colony algorithms, etc.) benchmarked on three TSPLIB instances over full parameter grids | Python, R Markdown | [PDF](Computational%20intelligence/Projekt%201%20-%20Problem%20komiwojaz%CC%87era/Problem-komiwojazera.pdf) |
+| [Neural network on MNIST](Computational%20intelligence/Projekt%202%20-%20Siec%CC%81%20neuronowa%20MNIST) | Computational intelligence | A feed-forward network written from scratch in NumPy; 576 trained networks show how data size, hidden neurons, epochs and activation affect accuracy (best: 95.9%) | Python (NumPy), R Markdown | [PDF](Computational%20intelligence/Projekt%202%20-%20Siec%CC%81%20neuronowa%20MNIST/Siec-neuronowa-MNIST.pdf) |
+| [Ray tracing with revised affine arithmetic](Uncertainty%20modeling/Projekt%20zaliczeniowy) | Uncertainty modeling | Three reliable ray–implicit-surface intersection algorithms (recursive, octree cell culling, GPU-style iterative) implemented, validated against an analytic solution and compared on rendered surfaces | Python (NumPy), R Markdown | [PDF](Uncertainty%20modeling/Projekt%20zaliczeniowy/Sledzenie-promieni-RAA.pdf) |
+
+## 📊 Statistics, Econometrics and Data Analysis
+
+| Project | Course | Description | Tech | Report |
+|---|---|---|---|---|
+| [Determinants of unemployment in Polish counties](Econometrics/Projekt%20zaliczeniowy) | Econometrics | Log-log regression for 380 counties with Hellwig's method, backward elimination and a full set of diagnostic tests (normality, RESET, White, Chow, runs, VIF, catalysis) | R Markdown | [PDF](Econometrics/Projekt%20zaliczeniowy/Analiza-bezrobocia.pdf) |
+| [Sample means and stock returns](Probability%20Theory%20and%20Mathematical%20Statistics/Projekt%20zaliczeniowy) | Probability Theory and Mathematical Statistics | Monte Carlo study of the central limit theorem for log-normal data, plus hypothesis tests on weekly returns of two WSE-listed companies | R Markdown | [HTML](https://wwapp7.github.io/Undergraduate-projects/Probability%20Theory%20and%20Mathematical%20Statistics/Projekt%20zaliczeniowy/Projekt-RPiSM.html) |
+| [Linear ordering and cluster analysis](Statistical%20data%20analysis/Projekt%201%20-%20Porza%CC%A8dkowanie%20liniowe%20oraz%20analiza%20skupien%CC%81) | Statistical data analysis | Labour markets of Poland's 20 largest cities ranked with Hellwig's method, TOPSIS and other methods, then grouped with Ward's and k-means clustering | R Markdown | [HTML](https://wwapp7.github.io/Undergraduate-projects/Statistical%20data%20analysis/Projekt%201%20-%20Porza%CC%A8dkowanie%20liniowe%20oraz%20analiza%20skupien%CC%81/Porzadkowanie-liniowe-oraz-analiza-skupien.html) |
+| [Multidimensional scaling](Statistical%20data%20analysis/Projekt%202%20-%20Skalowanie%20wielowymiarowe) | Statistical data analysis | The same 20 labour markets reduced to 1–3 dimensions with classical MDS, Sammon mapping and non-metric MDS, compared by STRESS | R Markdown, plotly | [HTML](https://wwapp7.github.io/Undergraduate-projects/Statistical%20data%20analysis/Projekt%202%20-%20Skalowanie%20wielowymiarowe/Skalowanie-wielowymiarowe.html) |
+| [Spectral analysis of Delhi temperatures](Spectral%20Analysis%20in%20Economics%20and%20Finance/Projekt%20zaliczeniowy) | Spectral Analysis in Economics and Finance | Raw and smoothed periodograms of daily temperatures before and after removing seasonality; identifies the annual cycle and its harmonic | R Markdown | [HTML](https://wwapp7.github.io/Undergraduate-projects/Spectral%20Analysis%20in%20Economics%20and%20Finance/Projekt%20zaliczeniowy/Analiza-spektralna.html) |
+| [Impact of the 2008–2009 financial crisis](Introduction%20to%20data%20analysis/Projekt%20zaliczeniowy) | Introduction to data analysis | Gapminder data on GDP, unemployment, FDI and inequality compared before and after the crisis across levels of economic development | R Markdown | [HTML](https://wwapp7.github.io/Undergraduate-projects/Introduction%20to%20data%20analysis/Projekt%20zaliczeniowy/Wplyw-kryzysu-z-lat-2008-2009.html) |
+
+## 🎲 Simulation and Resampling Methods
+
+| Project | Course | Description | Tech | Report |
+|---|---|---|---|---|
+| [Goodness-of-fit tests](Non-parametric%20methods/Projekt%201%20-%20Testy%20zgodnos%CC%81ci%20rozk%C5%82ado%CC%81w) | Non-parametric methods | Monte Carlo comparison of the power and type I error of normality tests, the chi-squared test and the two-sample Kolmogorov–Smirnov test | R Markdown | [HTML](https://wwapp7.github.io/Undergraduate-projects/Non-parametric%20methods/Projekt%201%20-%20Testy%20zgodnos%CC%81ci%20rozk%C5%82ado%CC%81w/Testy-zgodnosci-rozkladow.html) |
+| [Two-sample and correlation tests](Non-parametric%20methods/Projekt%202%20-%20Testy%20dla%20dwo%CC%81ch%20pro%CC%81b%20i%20testy%20korelacji) | Non-parametric methods | Welch's t-test vs Mann–Whitney and Pearson vs Spearman under normal, skewed and heavy-tailed data | R Markdown | [HTML](https://wwapp7.github.io/Undergraduate-projects/Non-parametric%20methods/Projekt%202%20-%20Testy%20dla%20dwo%CC%81ch%20pro%CC%81b%20i%20testy%20korelacji/Testy-dla-dwoch-prob-i-korelacji.html) |
+| [Permutation tests](Replication%20methods%20in%20data%20analysis/Projekt%201%20-%20Testy%20permutacyjne) | Replication methods in data analysis | Permutation tests compared with classical tests for differences between voivodeships and for correlations, on county-level data | R Markdown | [PDF](Replication%20methods%20in%20data%20analysis/Projekt%201%20-%20Testy%20permutacyjne/Testy-permutacyjne.pdf) |
+| [Normality tests and Monte Carlo](Replication%20methods%20in%20data%20analysis/Projekt%202%20-%20Testy%20normalnos%CC%81ci%20i%20metoda%20Monte%20Carlo) | Replication methods in data analysis | Normality testing, a gamma fit and Monte Carlo critical values of the two-sample t-test | R Markdown | [PDF](Replication%20methods%20in%20data%20analysis/Projekt%202%20-%20Testy%20normalnos%CC%81ci%20i%20metoda%20Monte%20Carlo/Testy-normalnosci-i-Monte-Carlo.pdf) |
+| [Bootstrap confidence intervals](Replication%20methods%20in%20data%20analysis/Projekt%203%20-%20Bootstrapowe%20przedzia%C5%82y%20ufnos%CC%81ci) | Replication methods in data analysis | Normal, percentile, basic and studentised bootstrap intervals for a ratio of variances, compared with the F-based interval | R Markdown | [PDF](Replication%20methods%20in%20data%20analysis/Projekt%203%20-%20Bootstrapowe%20przedzia%C5%82y%20ufnos%CC%81ci/Bootstrapowe-przedzialy-ufnosci.pdf) |
+
+## 💹 Finance and Risk
+
+| Project | Course | Description | Tech | Report |
+|---|---|---|---|---|
+| [Market risk of EUR/PLN](Quantitative%20measures%20of%20market%20risk/Projekt%20zaliczeniowy) | Quantitative measures of market risk | 99% VaR and Expected Shortfall from historical, weighted historical and EWMA simulation, with Kupiec and Christoffersen backtests | R Markdown | [HTML](https://wwapp7.github.io/Undergraduate-projects/Quantitative%20measures%20of%20market%20risk/Projekt%20zaliczeniowy/Ilosciowe-miary-ryzyka.html) |
+| [Stock clustering Shiny app](Programming%20in%20R/Projekt%20zaliczeniowy) | Programming in R | Interactive dashboard that clusters S&P 500 stocks by the correlation of their returns, with NbClust and silhouette diagnostics | R, Shiny, bslib | – |
+
+## 💻 Software Development
+
+| Project | Course | Description | Tech | Report |
+|---|---|---|---|---|
+| [Football league manager](Object-oriented%20programming/Projekt%20zaliczeniowy) | Object-oriented programming | Class library and WPF desktop app: schedule generation, validated match results, league table, player rankings and XML save/load, with unit tests | C#, .NET, WPF | – |
+| [Currency trend checker](Scripting%20languages/Projekt%20zaliczeniowy) | Scripting languages | Desktop app that fetches exchange rates from the NBP API, plots them and detects up- and downtrends from successive peaks and troughs | Python, customtkinter, matplotlib | – |
+| [C programming exercises](Computer%20programming/Zadania%20z%20c%CC%81wiczen%CC%81) | Computer programming | First-year lab exercises (loops, arrays, dynamic matrices, strings, numerical methods) gathered in a single menu-driven console app | C, Visual Studio | – |
+
+## Tech stack
+
+| Area | Tools |
+|---|---|
+| Languages | R, Python, C#, C |
+| Statistics and reports | R Markdown (HTML with `rmdformats`, PDF with XeLaTeX and the Eisvogel template), ggplot2, plotly, kableExtra |
+| Python | NumPy, pandas, matplotlib, customtkinter |
+| Apps | Shiny, WPF (.NET) |
+
+## Notes
+
+- Reports are written in **Polish**. READMEs are in English.
+- **HTML** reports open directly in the browser through GitHub Pages. **PDF** reports are stored in the project folders.
+- Data sources include Statistics Poland (GUS BDL), Gapminder, the National Bank of Poland API, TSPLIB and MNIST.
