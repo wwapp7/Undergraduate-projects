@@ -77,7 +77,28 @@ All variables except wages are expressed per 10,000 inhabitants.
 | `Analiza-bezrobocia.pdf` | Rendered report |
 | `data/dane_powiaty_2016.csv` | Raw county data: unemployed, feminisation ratio, marriages, average wage, REGON entities per 10,000 inhabitants, population |
 
-To rebuild the report, you need R with `rmarkdown`, `dplyr`, `tidyr`, `ggplot2`, `kableExtra`, `lmtest` and `car`. You also need the [Eisvogel](https://github.com/Wandmalfarbe/pandoc-latex-template) LaTeX template and XeLaTeX. On macOS, the `cairo_pdf` graphics device requires [XQuartz](https://www.xquartz.org).
+## Reproducing the Report
+
+Install the required R packages:
+
+```r
+install.packages(c(
+  "rmarkdown", "dplyr", "tidyr", "ggplot2",
+  "kableExtra", "lmtest", "car"
+))
+```
+
+The report also requires XeLaTeX and the Eisvogel
+Pandoc template.
+
+On macOS, XQuartz may be required for the Cairo
+graphics device.
+
+To render the report, run:
+
+```r
+rmarkdown::render("Analiza-bezrobocia.Rmd")
+```
 
 ## Course
 Econometrics (Ekonometria), AGH University of Krakow, Faculty of Management, June 2024
