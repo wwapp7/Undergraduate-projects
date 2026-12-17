@@ -1,4 +1,4 @@
-![Python](../../.github/badges/python.svg) ![R Markdown](../../.github/badges/r-markdown.svg) ![Optimization](../../.github/badges/optimization.svg) ![Travelling Salesman Problem](../../.github/badges/travelling-salesman-problem.svg) ![Metaheuristics](../../.github/badges/metaheuristics.svg) ![Algorithm Benchmarking](../../.github/badges/algorithm-benchmarking.svg) [![CI](https://github.com/wwapp7/Undergraduate-projects/actions/workflows/tsp.yml/badge.svg?branch=main)](https://github.com/wwapp7/Undergraduate-projects/actions/workflows/tsp.yml)
+![Python](../../.github/badges/python.svg) ![R Markdown](../../.github/badges/r-markdown.svg) ![Optimization](../../.github/badges/optimization.svg) ![Travelling Salesman Problem](../../.github/badges/travelling-salesman-problem.svg) ![Metaheuristics](../../.github/badges/metaheuristics.svg) ![Algorithm Benchmarking](../../.github/badges/algorithm-benchmarking.svg) ![13 Tests Passed](../../.github/badges/13-tests-passed.svg) [![CI](https://github.com/wwapp7/Undergraduate-projects/actions/workflows/tsp.yml/badge.svg?branch=main)](https://github.com/wwapp7/Undergraduate-projects/actions/workflows/tsp.yml)
 
 # Travelling Salesman Problem – Comparison of Optimisation Algorithms
 
@@ -211,14 +211,36 @@ dlugosc, trasa, czas = algorytm_mrowkowy(odleglosci, liczba_mrowek=100, liczba_i
 
 ## Unit Testing and Continuous Integration
 
-The project includes automated unit tests implemented
-using Python's `unittest` framework.
+The project includes 13 automated unit tests implemented using
+Python's built-in `unittest` framework.
 
-To run the test suite locally:
+The tests cover:
+
+- Distance matrix consistency
+- Tour length calculations
+- Reproducibility with fixed random seeds
+- Validation of initial tours
+- Reproduction of Tabu Search results
+- OX and PMX crossover operators, including modified variants
+- Roulette wheel selection
+
+| Metric | Result |
+| :--- | ---: |
+| Total tests | 13 |
+| Passed | 13 |
+| Failed | 0 |
+| Skipped | 0 |
+| Pass rate | 100% |
+
+### Running tests locally
+
+To run all tests from the project directory:
 
 ```bash
 python3 -m unittest discover -s tests -v
 ```
+
+### Continuous Integration
 
 GitHub Actions automates the testing process by:
 
@@ -227,9 +249,10 @@ GitHub Actions automates the testing process by:
 - Preparing the TSPLIB distance matrices.
 - Executing the unit test suite.
 
-The workflow runs automatically whenever changes affecting
-the project are pushed to the repository and can also be
-triggered manually.
+The workflow runs automatically when changes affecting
+the project are pushed to the main branch or submitted
+through a pull request targeting the main branch.
+It can also be triggered manually.
 
 [View CI workflow and test results](https://github.com/wwapp7/Undergraduate-projects/actions/workflows/tsp.yml)
 
