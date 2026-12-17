@@ -50,12 +50,14 @@ Detailed definitions of the indicators are provided in the report.
 
 ## Running the report
 
-Install the required packages:
+The package versions used to render the report are recorded in `renv.lock`. To restore the same environment, open R in the project folder and run:
 
 ```r
-install.packages(c("readxl", "dplyr", "tidyr", "ggplot2", "psych", "knitr",
-                   "kableExtra", "dbscan", "rmdformats", "svglite"))
+install.packages("renv")
+renv::restore()
 ```
+
+When R is started in the project folder, `.Rprofile` activates the project library automatically. The report was rendered with R 4.3.1.
 
 Then open `Porzadkowanie-liniowe-oraz-analiza-skupien.Rmd`
 in RStudio and click **Knit**, or run:
