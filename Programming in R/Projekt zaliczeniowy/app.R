@@ -27,6 +27,8 @@ metody <- c("Complete" = "complete",
             "Median" = "median",
             "Centroid" = "centroid")
 
+metody_na_kwadratach <- c("ward.D", "centroid", "median")
+
 indeksy_nbclust <- c("kl", "ch", "hartigan", "cindex", "db", "silhouette", "duda",
                      "pseudot2", "ratkowsky", "ball", "ptbiserial", "mcclain",
                      "gamma", "gplus", "tau", "dunn", "sdindex", "sdbw")
@@ -126,8 +128,8 @@ ui <- page_sidebar(
                 value = 3, step = 1, ticks = FALSE),
     hr(),
     p(class = "text-secondary small",
-      "Odległość między spółkami: (1 − r) / 2, gdzie r to korelacja dziennych",
-      "logarytmicznych stóp zwrotu.")
+      "Odległość między spółkami: √((1 − r) / 2), gdzie r to korelacja dziennych",
+      "logarytmicznych stóp zwrotu. Metody Ward D, Median i Centroid otrzymują jej kwadrat.")
   ),
   layout_column_wrap(
     width = 1 / 3, fill = FALSE,
@@ -175,7 +177,16 @@ server <- function(input, output, session) {
     s
   })
 
-  macierz_odleglosci <- reactive(as.dist((1 - cor(stopy_zwrotu())) / 2))
+  odleglosc_spolek <- reactive({
+    d <- (1 - cor(stopy_zwrotu())) / 2
+    d[d < 0] <- 0
+    as.dist(sqrt(d))
+  })
+
+  macierz_odleglosci <- reactive({
+    d <- odleglosc_spolek()
+    if (input$metoda %in% metody_na_kwadratach) d^2 else d
+  })
 
   drzewo <- reactive(hclust(macierz_odleglosci(), method = input$metoda))
 
@@ -213,6 +224,7 @@ server <- function(input, output, session) {
 
   optymalna_liczba <- reactive({
     w <- wyniki_nbclust()
+    if (sum(w$glosy) == 0) return(NA_integer_)
     w$liczba[which.max(w$glosy)]
   })
 
@@ -232,11 +244,15 @@ server <- function(input, output, session) {
                       selected = wybrana)
   })
 
-  output$optymalnaLiczba <- renderUI(if (wystarczajaco_spolek()) optymalna_liczba() else "–")
+  output$optymalnaLiczba <- renderUI({
+    if (!wystarczajaco_spolek()) return("–")
+    k <- optymalna_liczba()
+    if (is.na(k)) span("brak rekomendacji", class = "fs-5") else k
+  })
 
   output$jakoscPodzialu <- renderUI({
     if (!wystarczajaco_spolek()) return("–")
-    s <- mean(silhouette(grupy(), macierz_odleglosci())[, "sil_width"])
+    s <- mean(silhouette(grupy(), odleglosc_spolek())[, "sil_width"])
     formatC(s, format = "f", digits = 2, decimal.mark = ",")
   })
 
@@ -247,8 +263,9 @@ server <- function(input, output, session) {
   })
 
   output$OptymalnaLiczbaKlastrow <- renderPlot({
-    w <- wyniki_nbclust() |>
-      dplyr::mutate(optymalna = liczba == optymalna_liczba())
+    w <- wyniki_nbclust()
+    validate(need(sum(w$glosy) > 0, "Żaden indeks NbClust nie wskazał liczby klastrów – brak rekomendacji."))
+    w <- w |> dplyr::mutate(optymalna = liczba == optymalna_liczba())
     ggplot(w, aes(factor(liczba), glosy, fill = optymalna)) +
       geom_col(width = 0.65) +
       geom_text(aes(label = glosy), vjust = -0.5, colour = kolor_tekstu, size = 4.5) +
