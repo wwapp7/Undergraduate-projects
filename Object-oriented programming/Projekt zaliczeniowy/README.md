@@ -141,6 +141,23 @@ To run all unit tests:
 dotnet test tests/LigaPilkarska.Tests
 ```
 
+## Continuous Integration
+
+The project uses GitHub Actions to automate the build
+and testing process.
+
+The CI workflow runs on a Windows environment with .NET 10
+and performs the following steps:
+
+- NuGet dependency restoration.
+- Compilation of the complete solution, including the WPF application.
+- Execution of the xUnit test suite.
+
+The workflow is automatically triggered by changes affecting
+the project and can also be executed manually.
+
+[View CI workflow and test results](https://github.com/wwapp7/Undergraduate-projects/actions/workflows/football-league-manager.yml)
+
 ## Notes
 
 - The desktop app uses the built-in Fluent theme of WPF in dark mode (available since .NET 9).
