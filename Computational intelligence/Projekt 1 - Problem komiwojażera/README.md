@@ -58,6 +58,7 @@ Salesman Problem Library. *ORSA Journal on Computing*,
 ## Best Results (Gap to the TSPLIB Reference Value)
 
 <img width="691" height="412" alt="image" src="https://github.com/user-attachments/assets/24762273-80e2-4a80-8e26-098baa6ca684" />
+
 *Best and median percentage gaps from reference optimal tour lengths across three TSPLIB instances. Lower values indicate better performance.*
 
 
@@ -96,6 +97,7 @@ Two complementary studies were run:
 - a **parameter sweep** of the algorithm with all three modifications (`genetyczny_z_modyfikacjami.py`), run over a full parameter grid for 48 and 76 cities. In this implementation synchronisation is applied only in PMX, and the limit is 10 attempts.
 
 <img width="700" height="438" alt="image" src="https://github.com/user-attachments/assets/0a335c4a-36c3-4de6-ba7e-5487d7d92a8e" />
+
 *Distribution of percentage gaps for individual and combined crossover modifications using OX and PMX operators across three TSPLIB instances.*
 
 Median gap to the optimum in the variant analysis:
