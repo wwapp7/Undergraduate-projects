@@ -14,7 +14,7 @@ The app's interface is in Polish.
 - Pick any subset of 8 S&P 500 stocks (at least 4).
 - Choose the linkage method: complete, Ward D, Ward D2, single, average, McQuitty, median or centroid.
 - **Dendrogram** with branches coloured by cluster.
-- **Suggested number of clusters**: 18 NbClust indices each vote for a number of clusters, and the most common answer is highlighted.
+- **Suggested number of clusters**: 18 NbClust indices each vote for a number of clusters, and the most common answer is highlighted. If no index returns a valid vote, the app reports that there is no recommendation instead of showing a number.
 - **Cluster quality**: the mean silhouette width of the current partition, from −1 to 1.
 - **Cluster table**: each stock's group, 2022 return and annualised volatility.
 - **Cluster chart**: prices indexed to 100 on the first trading day of 2022. Stocks in the selected group are coloured and the rest are shown in grey for context.
@@ -27,11 +27,12 @@ The app's interface is in Polish.
 
 1. Daily closing prices are converted to log returns, `r_t = ln(P_t / P_{t-1})`.
    Correlating raw prices would make any two stocks that trended the same way look related.
-2. The distance between two stocks is `(1 − ρ) / 2`, where `ρ` is the Pearson correlation of their returns.
-   It ranges from 0 (identical movement) to 1 (opposite movement).
+2. The distance between two stocks is `d = √((1 − ρ) / 2)`, where `ρ` is the Pearson correlation of their returns.
+   It ranges from 0 (identical movement) to 1 (opposite movement). It is a proper metric, proportional to the Euclidean distance between the standardised return series.
 3. `hclust` builds the dendrogram with the chosen linkage method, and `cutree` splits it into *k* groups.
-4. NbClust evaluates *k* = 2 … *n* − 1 with the same distance matrix. Each index votes for one *k*.
-5. The silhouette width (`cluster::silhouette`) measures how well the stocks fit their assigned groups.
+   Ward D, median and centroid linkage assume squared Euclidean distances, so they receive `d²`. All other methods, including Ward D2, receive `d`.
+4. NbClust evaluates *k* = 2 … *n* − 1 with the same distance matrix as `hclust`. Each index votes for one *k*.
+5. The silhouette width (`cluster::silhouette`) is computed on `d` for every linkage method and measures how well the stocks fit their assigned groups.
 
 <img width="686" height="200" alt="image" src="https://github.com/user-attachments/assets/b31fd9da-b758-4c04-aa8f-2f764d87b10c" />
 
@@ -92,7 +93,7 @@ Requires R 4.1 or newer.
 
 ```r
 install.packages(c("shiny", "bslib", "readr", "dplyr", "tidyr",
-                   "ggplot2", "NbClust", "DT"))
+                   "ggplot2", "NbClust", "cluster", "DT"))
 shiny::runApp()
 ```
 
