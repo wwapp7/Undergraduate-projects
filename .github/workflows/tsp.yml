@@ -1,0 +1,47 @@
+name: Travelling Salesman Problem CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'Computational intelligence/Projekt 1 - Problem komiwojażera/**'
+      - '.github/workflows/tsp.yml'
+
+  pull_request:
+    branches: [main]
+    paths:
+      - 'Computational intelligence/Projekt 1 - Problem komiwojażera/**'
+      - '.github/workflows/tsp.yml'
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: 'Computational intelligence/Projekt 1 - Problem komiwojażera'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Prepare TSPLIB data
+        run: python data/przygotuj_dane.py
+
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -v
