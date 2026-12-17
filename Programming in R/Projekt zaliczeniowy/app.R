@@ -8,7 +8,7 @@ library(NbClust)
 library(cluster)
 library(DT)
 
-spolki <- c("TransDigm Group" = "tdg",
+spolki_stooq <- c("TransDigm Group" = "tdg",
             "Broadcom" = "avgo",
             "Mettler-Toledo International" = "mtd",
             "Fair Isaac" = "fico",
@@ -16,6 +16,20 @@ spolki <- c("TransDigm Group" = "tdg",
             "AutoZone" = "azo",
             "Booking Holdings" = "bkng",
             "NVR" = "nvr")
+tryb_demo <- !all(file.exists(file.path("data", paste0(spolki_stooq, "_us_d.csv"))))
+
+spolki <- if (tryb_demo) {
+  c("Spółka Alfa" = "alf",
+    "Spółka Beta" = "bet",
+    "Spółka Gamma" = "gam",
+    "Spółka Delta" = "del",
+    "Spółka Epsilon" = "eps",
+    "Spółka Zeta" = "zet",
+    "Spółka Eta" = "eta",
+    "Spółka Theta" = "the")
+} else {
+  spolki_stooq
+}
 nazwy_spolek <- setNames(names(spolki), spolki)
 
 metody <- c("Complete" = "complete",
@@ -40,8 +54,13 @@ wczytaj_spolke <- function(ticker) {
     dplyr::rename(!!ticker := Zamkniecie)
 }
 
-ceny <- Reduce(function(a, b) dplyr::inner_join(a, b, by = "Data"), lapply(spolki, wczytaj_spolke)) |>
-  dplyr::arrange(Data)
+ceny <- if (tryb_demo) {
+  read_csv(file.path("data", "demo", "ceny_demo.csv"),
+           col_types = cols(Data = col_date(), .default = col_double()))
+} else {
+  Reduce(function(a, b) dplyr::inner_join(a, b, by = "Data"), lapply(spolki, wczytaj_spolke))
+}
+ceny <- dplyr::arrange(ceny, Data)
 
 kolor_tla <- "#1A1D23"
 kolor_tekstu <- "#E4E6EB"
@@ -104,7 +123,8 @@ wspolrzedne_dendrogramu <- function(drzewo, grupy) {
 ui <- page_sidebar(
   title = div(class = "d-flex align-items-baseline gap-3 px-4 py-3 naglowek",
               span("Klasteryzacja szeregów czasowych", class = "fs-5 fw-semibold"),
-              span("notowania 2022", class = "text-secondary small")),
+              span(if (tryb_demo) "dane demonstracyjne (syntetyczne)" else "notowania 2022",
+                   class = "text-secondary small")),
   window_title = "Klasteryzacja szeregów czasowych",
   fillable = FALSE,
   theme = motyw,
