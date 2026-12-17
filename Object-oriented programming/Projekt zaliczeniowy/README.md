@@ -1,4 +1,4 @@
-![C#](../../.github/badges/csharp.svg) ![.NET](../../.github/badges/dotnet.svg) ![WPF](../../.github/badges/wpf.svg) ![Desktop Applications](../../.github/badges/desktop-applications.svg) ![Object-Oriented Programming](../../.github/badges/object-oriented-programming.svg) ![Unit Testing](../../.github/badges/unit-testing.svg) ![XML](../../.github/badges/xml.svg)
+![C#](../../.github/badges/csharp.svg) ![.NET](../../.github/badges/dotnet.svg) ![WPF](../../.github/badges/wpf.svg) ![Desktop Applications](../../.github/badges/desktop-applications.svg) ![Object-Oriented Programming](../../.github/badges/object-oriented-programming.svg) ![Unit Testing](../../.github/badges/unit-testing.svg) ![64 Tests Passed](../../.github/badges/64-tests-passed.svg) ![XML](../../.github/badges/xml.svg)
 
 # Football League Manager (Liga piłkarska)
 
@@ -118,17 +118,33 @@ Run the console demo (any OS). It also regenerates the sample data file:
 dotnet run --project src/LigaPilkarska.Demo -- dane/przykladowa-liga.xml
 ```
 
-Run the tests:
+## Unit Testing
+
+The project includes 64 automated unit test cases implemented
+using xUnit to verify the correctness of the domain model
+and business logic.
+
+| Metric | Result |
+| :--- | ---: |
+| Total tests | 64 |
+| Passed | 64 |
+| Failed | 0 |
+| Skipped | 0 |
+| Pass rate | 100% |
+
+The test suite can be executed independently of the WPF
+application on Windows, macOS and Linux.
+
+To run all unit tests:
 
 ```bash
-dotnet test
+dotnet test tests/LigaPilkarska.Tests
 ```
 
 ## Notes
 
 - The desktop app uses the built-in Fluent theme of WPF in dark mode (available since .NET 9).
 - The user interface and the code identifiers are in Polish.
-- The sample data uses the names of real footballers and clubs for fun. All dates, results and statistics are made up.
 
 ## Course
 
