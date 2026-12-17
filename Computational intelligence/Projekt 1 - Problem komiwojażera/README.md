@@ -172,7 +172,7 @@ Each results file contains the parameters of a run, its seed (`ziarno`) for rand
 
 ## Running the Code
 
-Run the following commands from the project directory to install dependencies, generate the required distance matrices and execute the unit tests.
+Run the following commands from the project directory to install dependencies and generate the required distance matrices.
 
 See [Data Acquisition and Preparation](data/README.md) for further details.
 
