@@ -1,4 +1,4 @@
-![C#](../../.github/badges/csharp.svg) ![.NET](../../.github/badges/dotnet.svg) ![WPF](../../.github/badges/wpf.svg) ![Desktop Applications](../../.github/badges/desktop-applications.svg) ![Object-Oriented Programming](../../.github/badges/object-oriented-programming.svg) ![Unit Testing](../../.github/badges/unit-testing.svg) ![64 Tests Passed](../../.github/badges/64-tests-passed.svg) ![XML](../../.github/badges/xml.svg)
+![C#](../../.github/badges/csharp.svg) ![.NET](../../.github/badges/dotnet.svg) ![WPF](../../.github/badges/wpf.svg) ![Desktop Applications](../../.github/badges/desktop-applications.svg) ![Object-Oriented Programming](../../.github/badges/object-oriented-programming.svg) ![Unit Testing](../../.github/badges/unit-testing.svg) ![64 Tests Passed](../../.github/badges/64-tests-passed.svg) ![XML](../../.github/badges/xml.svg) [![CI](https://github.com/wwapp7/Undergraduate-projects/actions/workflows/football-league-manager.yml/badge.svg)](https://github.com/wwapp7/Undergraduate-projects/actions/workflows/football-league-manager.yml)
 
 # Football League Manager (Liga piłkarska)
 
