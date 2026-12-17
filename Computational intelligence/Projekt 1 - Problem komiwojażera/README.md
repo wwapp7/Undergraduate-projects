@@ -142,6 +142,7 @@ Projekt 1 - Problem komiwojażera/
 ├── tests/                            # unit tests (unittest)
 ├── data/
 │   ├── README.md                     # how to obtain and prepare the distance matrices
+│   ├── przygotuj_dane.py             # downloads TSPLIB instances and generates the matrices
 ├── wyniki/                           # results of all runs (CSV)
 │   ├── solver.csv
 │   ├── nn.csv
@@ -159,10 +160,11 @@ Each results file contains the parameters of a run, its seed (`ziarno`) for rand
 
 ## Running the code
 
-The scripts and unit tests need the distance matrices in `data/` (see [data/README.md](data/README.md)).
+The scripts and unit tests need the distance matrices in `data/`, which are not included in the repository. The first command below downloads the instances from TSPLIB and generates them (see [data/README.md](data/README.md)).
 
 ```bash
 pip install -r requirements.txt
+python3 data/przygotuj_dane.py
 python3 -m unittest discover tests
 ```
 
