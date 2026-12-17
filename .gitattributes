@@ -1,1 +1,3 @@
 *.html linguist-generated=true
+*.Rmd linguist-language=R linguist-detectable=true
+*.rmd linguist-language=R linguist-detectable=true
