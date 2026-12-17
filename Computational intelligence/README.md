@@ -12,20 +12,22 @@ Projects completed for the **Computational Intelligence** (*Inteligencja oblicze
 
 | Project | Topic | Methods | Report |
 |---|---|---|---|
-| [Projekt 1 - Problem komiwojażera](https://github.com/wwapp7/Undergraduate-projects/tree/main/Computational%20intelligence/Projekt%201%20-%20Problem%20komiwoja%C5%BCera) | Travelling Salesman Problem on three TSPLIB instances (48, 76 and 127 cities) | Nearest neighbour, multi-start hill climbing, simulated annealing, tabu search, genetic algorithm (with three crossover modifications), ant colony optimisation, Excel Solver | [PDF](Projekt%201%20-%20Problem%20komiwoja%C5%BCera/Problem-komiwojazera.pdf) |
-| [Projekt 2 - Sieć neuronowa MNIST](https://github.com/wwapp7/Undergraduate-projects/tree/main/Computational%20intelligence/Projekt%202%20-%20Sie%C4%87%20neuronowa%20MNIST) | Handwritten digit recognition with a neural network written from scratch | Feed-forward network in NumPy, hyperparameter grid (576 trained networks), ANOVA of the results | [PDF](Projekt%202%20-%20Sie%C4%87%20neuronowa%20MNIST/Siec-neuronowa-MNIST.pdf) |
+| [Projekt 1 - Problem komiwojażera](https://github.com/wwapp7/Undergraduate-projects/tree/main/Computational%20intelligence/Projekt%201%20-%20Problem%20komiwoja%C5%BCera) | Travelling Salesman Problem on three TSPLIB instances (48, 76 and 127 cities) | Nearest neighbour, multi-start hill climbing, simulated annealing, tabu search, genetic algorithm (with three crossover modifications), ant colony optimisation, Excel Solver; seeded, reproducible experiment scripts and unit tests | [PDF](Projekt%201%20-%20Problem%20komiwoja%C5%BCera/Problem-komiwojazera.pdf) |
+| [Projekt 2 - Sieć neuronowa MNIST](https://github.com/wwapp7/Undergraduate-projects/tree/main/Computational%20intelligence/Projekt%202%20-%20Sie%C4%87%20neuronowa%20MNIST) | Handwritten digit recognition with a neural network written from scratch | Feed-forward network in NumPy, hyperparameter grid (576 trained networks), train / validation / test split, ANOVA of the results | [PDF](Projekt%202%20-%20Sie%C4%87%20neuronowa%20MNIST/Siec-neuronowa-MNIST.pdf) |
 
 ## Highlights
 
-- **TSP:** simulated annealing found the optimal tours for att48 and pr76 and came within 0.03% of the optimum for bier127. The three genetic-algorithm modifications cut the median gap to the optimum several-fold. A variant analysis measured the effect of each modification on its own.
-- **MNIST:** a single-hidden-layer network trained with MSE and plain gradient descent reached 95.9% test accuracy. Training set size explained half of the variance in accuracy.
+- **TSP:** simulated annealing found the optimal tours for att48 and pr76 and came within 0.01% of the optimum for bier127. The three genetic-algorithm modifications cut the median gap to the optimum several-fold. A variant analysis measured the effect of each modification on its own.
+- **TSP reproducibility:** every randomised run has its own fixed seed, so the experiment can be repeated with identical results. Tabu search, nearest neighbour and ant colony optimisation reproduce the original results exactly. A bug in the genetic algorithm's fitness function, which counted the closing edge twice, was fixed and covered by unit tests. Speed-ups that keep the results identical made the slowest algorithms 20–30× faster.
+- **MNIST:** a single-hidden-layer network trained with MSE and plain gradient descent reached 95.2% accuracy on the official MNIST test set. The configuration was chosen on a separate validation set. Training set size, the number of hidden neurons and the activation function had the strongest effect on accuracy. Sigmoid was the most accurate and stable activation function, while ReLU often failed to learn with per-sample updates.
 
 ## Tools
 
-- **Python** (NumPy, pandas) for the algorithm implementations and experiments.
+- **Python** (NumPy, pandas) for the algorithm implementations and the parallel experiment scripts.
+- **unittest** for the tests of tour lengths and crossover operators.
 - **R Markdown** (ggplot2, kableExtra) for the analysis, rendered to PDF with XeLaTeX and the Eisvogel template.
 
-Both reports are written in Polish. Each project folder has its own README with details, the folder structure and instructions for running the code.
+Both reports are written in Polish. Each project folder has its own README with details, the folder structure and instructions for running the code and the experiments.
 
 ## Course
 
