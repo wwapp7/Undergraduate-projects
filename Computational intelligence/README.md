@@ -17,7 +17,7 @@ Projects completed for the **Computational Intelligence** (*Inteligencja oblicze
 
 ## Highlights
 
-- **TSP:** simulated annealing found the optimal tours for att48 and pr76 and came within 0.01% of the optimum for bier127. The three genetic-algorithm modifications cut the median gap to the optimum several-fold. A variant analysis measured the effect of each modification on its own.
+- **TSP:** simulated annealing reached the optimum for att48, matched the published TSPLIB reference value for pr76 to the reported precision, and came within 0.01% of the reference value for bier127. Genetic algorithm crossover modifications substantially reduced the median gap, with a variant analysis measuring the individual effect of each modification.
 - **TSP reproducibility:** every randomised run has its own fixed seed, so the experiment can be repeated with identical results. Tabu search, nearest neighbour and ant colony optimisation reproduce the original results exactly. A bug in the genetic algorithm's fitness function, which counted the closing edge twice, was fixed and covered by unit tests. Speed-ups that keep the results identical made the slowest algorithms 20–30× faster.
 - **MNIST:** a single-hidden-layer network trained with MSE and plain gradient descent reached 95.2% accuracy on the official MNIST test set. The hyperparameter analysis and the choice of the configuration used a separate validation set, and the test set was used only for the final estimate. Training set size, the number of hidden neurons and the activation function had the strongest effect on accuracy. Sigmoid was the most accurate and stable activation function, while ReLU often failed to learn with per-sample updates.
 
