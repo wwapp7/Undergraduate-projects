@@ -177,7 +177,7 @@ Implementation and comparison of three ray–implicit-surface intersection algor
 - Reports are written in **Polish**. READMEs are in English.
 - **HTML** reports open directly in the browser through GitHub Pages. **PDF** reports are stored in the project folders.
 - Data sources include Statistics Poland (GUS BDL), Gapminder, the National Bank of Poland API, TSPLIB and MNIST.
-- The TSP, MNIST and football league projects include unit tests run automatically with **GitHub Actions**. Featured R projects pin their package versions with **renv**.
+- The TSP, MNIST and football league projects include unit tests run automatically with **GitHub Actions**. The three featured R projects pin their package versions with **renv**.
 
 ## Project Refinement
 
