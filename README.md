@@ -50,7 +50,7 @@ Multivariate statistical analysis of labour markets in Poland's 20 largest citie
 
 Interactive financial dashboard for hierarchical clustering of S&P 500 stocks based on return correlations. Features multiple linkage methods, dendrogram visualisation, cluster number selection using NbClust and silhouette-based quality assessment.
 
-[View project](./Programming%20in%20R/Projekt%20zaliczeniowy/) · [Live demo](https://01a284e9-f185-573f-14c7-15a8b26396ce.share.connect.posit.cloud) (synthetic data)
+[View project](./Programming%20in%20R/Projekt%20zaliczeniowy/) · [Live demo with synthetic data](https://01a284e9-f185-573f-14c7-15a8b26396ce.share.connect.posit.cloud)
 
 ---
 
