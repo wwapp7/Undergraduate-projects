@@ -32,8 +32,7 @@ The app's interface is in Polish.
 4. NbClust evaluates *k* = 2 … *n* − 1 with the same distance matrix as `hclust`. Each index votes for one *k*.
 5. The silhouette width (`cluster::silhouette`) is computed on `d` for every linkage method and measures how well the stocks fit their assigned groups.
 
-<img width="686" height="200" alt="image" src="https://github.com/user-attachments/assets/b31fd9da-b758-4c04-aa8f-2f764d87b10c" />
-
+<img width="728" height="209" alt="image" src="https://github.com/user-attachments/assets/7c96c005-9f50-41b4-8f69-b6599e849cfb" />
 
 ## Data Sources and Licensing
 
