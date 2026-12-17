@@ -50,7 +50,7 @@ Multivariate statistical analysis of labour markets in Poland's 20 largest citie
 
 Interactive financial dashboard for hierarchical clustering of S&P 500 stocks based on return correlations. Features multiple linkage methods, dendrogram visualisation, cluster number selection using NbClust and silhouette-based quality assessment.
 
-[View project](./Programming%20in%20R/Projekt%20zaliczeniowy/)
+[View project](./Programming%20in%20R/Projekt%20zaliczeniowy/) · [Live demo](https://01a284e9-f185-573f-14c7-15a8b26396ce.share.connect.posit.cloud) (synthetic data)
 
 ---
 
@@ -153,7 +153,7 @@ Implementation and comparison of three ray–implicit-surface intersection algor
 | Project | Course | Description | Tech | Report |
 |---|---|---|---|---|
 | [Market risk of EUR/PLN](https://github.com/wwapp7/Undergraduate-projects/blob/main/Quantitative%20measures%20of%20market%20risk/Projekt%20zaliczeniowy) | Quantitative measures of market risk | 99% VaR and Expected Shortfall from historical, weighted historical and EWMA simulation, with Kupiec and Christoffersen backtests | ![R](./.github/badges/r.svg) ![R Markdown](./.github/badges/r-markdown.svg) | [HTML](https://wwapp7.github.io/Undergraduate-projects/Quantitative%20measures%20of%20market%20risk/Projekt%20zaliczeniowy/Ilosciowe-miary-ryzyka.html) |
-| [Stock clustering Shiny app](https://github.com/wwapp7/Undergraduate-projects/blob/main/Programming%20in%20R/Projekt%20zaliczeniowy)                     | Programming in R                     | Interactive dashboard that clusters S&P 500 stocks by the correlation of their returns, with NbClust and silhouette diagnostics   | ![R](./.github/badges/r.svg) ![Shiny](./.github/badges/shiny.svg) ![bslib](./.github/badges/bslib.svg) | –                                                                                                                                                       |
+| [Stock clustering Shiny app](https://github.com/wwapp7/Undergraduate-projects/blob/main/Programming%20in%20R/Projekt%20zaliczeniowy)                     | Programming in R                     | Interactive dashboard that clusters S&P 500 stocks by the correlation of their returns, with NbClust and silhouette diagnostics   | ![R](./.github/badges/r.svg) ![Shiny](./.github/badges/shiny.svg) ![bslib](./.github/badges/bslib.svg) | [Live demo](https://01a284e9-f185-573f-14c7-15a8b26396ce.share.connect.posit.cloud) |
 
 ## 💻 Software Development
 
@@ -177,6 +177,7 @@ Implementation and comparison of three ray–implicit-surface intersection algor
 - Reports are written in **Polish**. READMEs are in English.
 - **HTML** reports open directly in the browser through GitHub Pages. **PDF** reports are stored in the project folders.
 - Data sources include Statistics Poland (GUS BDL), Gapminder, the National Bank of Poland API, TSPLIB and MNIST.
+- The TSP, MNIST and football league projects include unit tests run automatically with **GitHub Actions**. Featured R projects pin their package versions with **renv**.
 
 ## Project Refinement
 
