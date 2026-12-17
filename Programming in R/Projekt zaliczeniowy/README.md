@@ -8,7 +8,8 @@ An interactive R Shiny dashboard that groups stocks by how similarly their price
 
 The app's interface is in Polish.
 
-<img width="1362" height="611" alt="image" src="https://github.com/user-attachments/assets/75500ec0-4a67-4ba2-9c31-a14b7ce44b2c" />
+<img width="1409" height="612" alt="image" src="https://github.com/user-attachments/assets/32d488f6-4931-4f4f-a410-61f50482188c" />
+
 
 
 ## Features
@@ -36,8 +37,7 @@ The app's interface is in Polish.
 4. NbClust evaluates *k* = 2 … *n* − 1 with the same distance matrix as `hclust`. Each index votes for one *k*.
 5. The silhouette width (`cluster::silhouette`) is computed on `d` for every linkage method and measures how well the stocks fit their assigned groups.
 
-<img width="686" height="200" alt="image" src="https://github.com/user-attachments/assets/b31fd9da-b758-4c04-aa8f-2f764d87b10c" />
-
+<img width="713" height="193" alt="image" src="https://github.com/user-attachments/assets/fc91cf9c-6562-413b-9c74-7f293d9644e7" />
 
 ## Demo mode
 
