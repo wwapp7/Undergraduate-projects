@@ -106,14 +106,14 @@ tabela <- function(df, podpis, ...) {
 }
 
 ssn <- read_csv("wyniki/SiecNeuronowa_wyniki.csv", show_col_types = FALSE) %>%
-  mutate(dokladnosc = dokladnosc_testowa, dokladnosc_wal = dokladnosc_walidacyjna,
+  mutate(dokladnosc = dokladnosc_walidacyjna, dokladnosc_test = dokladnosc_testowa,
          dane = factor(liczba_danych_treningowych, labels = liczba(sort(unique(liczba_danych_treningowych)), 0)),
          neurony = factor(liczba_neuronow), epoki = factor(liczba_epok),
          aktywacja = factor(funkcja_aktywacji, levels = c("relu", "sigmoid", "tanh")))
 
 konfig <- ssn %>% group_by(liczba_danych_treningowych, dane, liczba_neuronow, neurony, liczba_epok, epoki, aktywacja) %>%
   summarise(srednia = mean(dokladnosc), sd = sd(dokladnosc), min = min(dokladnosc), max = max(dokladnosc),
-            wal = mean(dokladnosc_wal), .groups = "drop")
+            test = mean(dokladnosc_test), .groups = "drop")
 ```
 
 # Wstęp
@@ -130,7 +130,7 @@ Typowym podejściem do tego problemu jest zastosowanie funkcji Softmax w warstwi
 
 Dane podzielono na trzy rozłączne części. Zbiorem testowym był oficjalny zbiór testowy MNIST (10 000 obrazów), wspólny dla wszystkich sieci. Z pozostałych 60 000 obrazów wydzielono zbiór walidacyjny liczący 4 000 obrazów (po 400 każdej cyfry), a zbiory uczące losowano z pozostałych 56 000 obrazów z zachowaniem proporcji klas. Skuteczność mierzono dokładnością (ang. *accuracy*), czyli odsetkiem poprawnie rozpoznanych cyfr. Klasy w zbiorze MNIST są niemal równoliczne, dlatego nie stosowano miar takich jak precyzja czy czułość.
 
-Zbadano wpływ czterech parametrów (tabela \ref{tab:parametry}). Uczenie sieci nie jest deterministyczne: wagi są losowane, a dane tasowane, dlatego każdą z `r nrow(konfig)` kombinacji powtórzono trzykrotnie, z ustalonym ziarnem generatora liczb losowych dla każdego powtórzenia. Łącznie wytrenowano `r nrow(ssn)` sieci. Wpływ parametrów opisano na podstawie dokładności na zbiorze testowym. Była ona niemal idealnie skorelowana z dokładnością walidacyjną (współczynnik korelacji `r liczba(cor(ssn$dokladnosc, ssn$dokladnosc_wal), 3)`), dlatego wnioski nie zależą od wyboru zbioru. Najlepszą konfigurację wybrano natomiast wyłącznie na podstawie dokładności walidacyjnej, a jej dokładność testową potraktowano jako ocenę końcową.
+Zbadano wpływ czterech parametrów (tabela \ref{tab:parametry}). Uczenie sieci nie jest deterministyczne: wagi są losowane, a dane tasowane, dlatego każdą z `r nrow(konfig)` kombinacji powtórzono trzykrotnie, z ustalonym ziarnem generatora liczb losowych dla każdego powtórzenia. Łącznie wytrenowano `r nrow(ssn)` sieci. Całą analizę wpływu parametrów oraz wybór najlepszej konfiguracji przeprowadzono na podstawie dokładności na zbiorze walidacyjnym. Zbiór testowy wykorzystano tylko raz, do końcowej oceny wybranej konfiguracji, dzięki czemu pozostał niezależny od wszystkich decyzji podjętych w trakcie analizy. Dokładność walidacyjna była niemal idealnie skorelowana z testową (współczynnik korelacji `r liczba(cor(ssn$dokladnosc, ssn$dokladnosc_test), 3)`), dlatego opisane zależności przenoszą się również na dane testowe.
 
 ```{r parametry}
 tibble(Parametr = c("Wielkość zbioru uczącego", "Liczba neuronów w warstwie ukrytej", "Liczba epok", "Funkcja aktywacji w warstwie ukrytej"),
@@ -152,19 +152,19 @@ Prace te wyznaczają punkt odniesienia: dla prostych sieci jednokierunkowych rea
 
 ## Rozkład dokładności
 
-```{r rozklad, fig.cap="Rozkład dokładności wszystkich wytrenowanych sieci", fig.height=2.8}
+```{r rozklad, fig.cap="Rozkład dokładności walidacyjnej wszystkich wytrenowanych sieci", fig.height=2.8}
 ggplot(ssn, aes(dokladnosc, fill = aktywacja)) +
   geom_histogram(binwidth = 1, boundary = 0, colour = "white", linewidth = 0.2) +
   scale_fill_manual(values = paleta) +
-  labs(x = "Dokładność na zbiorze testowym [%]", y = "Liczba sieci", fill = "Funkcja aktywacji")
+  labs(x = "Dokładność na zbiorze walidacyjnym [%]", y = "Liczba sieci", fill = "Funkcja aktywacji")
 med <- median(ssn$dokladnosc); slabe <- sum(ssn$dokladnosc < 80)
 ```
 
-Mediana dokładności wszystkich sieci wyniosła `r proc(med)`, a najlepsza sieć rozpoznała poprawnie `r proc(max(ssn$dokladnosc))` cyfr ze zbioru testowego. Rozkład był wyraźnie lewostronnie asymetryczny: połowa sieci osiągała `r liczba(quantile(ssn$dokladnosc, 0.25), 0)`–`r proc(quantile(ssn$dokladnosc, 0.75), 0)`, ale `r slabe` z nich (`r proc(100 * slabe / nrow(ssn), 1)`) nie przekroczyło 80%, a najsłabsza uzyskała zaledwie `r proc(min(ssn$dokladnosc))`. Jak pokażą kolejne wykresy, słabe sieci wynikały przede wszystkim z bardzo małego zbioru uczącego, małej liczby neuronów i funkcji aktywacji ReLU.
+Mediana dokładności walidacyjnej wszystkich sieci wyniosła `r proc(med)`, a najlepsza sieć rozpoznała poprawnie `r proc(max(ssn$dokladnosc))` cyfr ze zbioru walidacyjnego. Rozkład był wyraźnie lewostronnie asymetryczny: połowa sieci osiągała `r liczba(quantile(ssn$dokladnosc, 0.25), 0)`–`r proc(quantile(ssn$dokladnosc, 0.75), 0)`, ale `r slabe` z nich (`r proc(100 * slabe / nrow(ssn), 1)`) nie przekroczyło 80%, a najsłabsza uzyskała zaledwie `r proc(min(ssn$dokladnosc))`. Jak pokażą kolejne wykresy, słabe sieci wynikały przede wszystkim z bardzo małego zbioru uczącego, małej liczby neuronów i funkcji aktywacji ReLU.
 
 ## Wpływ poszczególnych parametrów
 
-```{r parametry-wykres, fig.cap="Dokładność sieci w zależności od wartości poszczególnych parametrów", fig.height=3.2}
+```{r parametry-wykres, fig.cap="Dokładność walidacyjna sieci w zależności od wartości poszczególnych parametrów", fig.height=3.2}
 dl <- ssn %>% select(dokladnosc, `Wielkość zbioru uczącego` = dane, `Liczba neuronów` = neurony,
                      `Liczba epok` = epoki, `Funkcja aktywacji` = aktywacja) %>%
   mutate(across(-dokladnosc, as.character)) %>%
@@ -174,7 +174,7 @@ dl <- ssn %>% select(dokladnosc, `Wielkość zbioru uczącego` = dane, `Liczba n
 ggplot(dl, aes(wartosc, dokladnosc)) +
   geom_boxplot(fill = "#d6e4f0", colour = "#1f5f8b", outlier.size = 0.6, linewidth = 0.35, width = 0.6) +
   facet_wrap(~ parametr, scales = "free_x", nrow = 1) +
-  labs(x = NULL, y = "Dokładność [%]") +
+  labs(x = NULL, y = "Dokładność walidacyjna [%]") +
   theme(axis.text.x = element_text(size = 7.5))
 efekt <- function(v) ssn %>% group_by(.data[[v]]) %>% summarise(m = median(dokladnosc)) %>% pull(m)
 slabe_ep <- ssn %>% group_by(liczba_epok) %>% summarise(s = sum(dokladnosc < 80)) %>% pull(s)
@@ -195,7 +195,7 @@ Funkcje aktywacji wyraźnie różniły się zarówno medianą (`r paste0(e_akt$a
 
 Wpływ funkcji aktywacji zależał od pozostałych parametrów, dlatego na rysunku \ref{fig:interakcje} przedstawiono średnią dokładność dla każdej kombinacji liczby neuronów i liczby epok, osobno dla każdej funkcji aktywacji i wielkości zbioru uczącego.
 
-```{r interakcje, fig.cap="Średnia dokładność (z trzech powtórzeń) dla wszystkich kombinacji parametrów", fig.height=6.2}
+```{r interakcje, fig.cap="Średnia dokładność walidacyjna (z trzech powtórzeń) dla wszystkich kombinacji parametrów", fig.height=6.2}
 dolna <- floor(min(konfig$srednia) / 5) * 5
 ggplot(konfig, aes(epoki, neurony, fill = srednia)) +
   geom_tile(colour = "white", linewidth = 0.6) +
@@ -261,20 +261,20 @@ Najsilniejszym czynnikiem była wielkość zbioru uczącego (`r proc(100 * e[["d
 ## Najlepsze konfiguracje
 
 ```{r najlepsze}
-konfig %>% arrange(desc(wal)) %>% slice(1:10) %>%
+konfig %>% arrange(desc(srednia)) %>% slice(1:10) %>%
   transmute(`Zbiór uczący` = dane, Neurony = liczba_neuronow, Epoki = liczba_epok, Aktywacja = aktywacja,
-            `Dokł. walidacyjna` = proc(wal), `Dokł. testowa` = proc(srednia), `Odch. std. [p.p.]` = liczba(sd, 2),
+            `Średnia dokładność` = proc(srednia), `Odch. std. [p.p.]` = liczba(sd, 2),
             `Min.` = proc(min), `Maks.` = proc(max)) %>%
-  tabela("Dziesięć konfiguracji o najwyższej średniej dokładności walidacyjnej (dokładność testowa, odchylenie standardowe, minimum i maksimum dotyczą zbioru testowego)")
-top10 <- konfig %>% arrange(desc(wal)) %>% slice(1:10)
+  tabela("Dziesięć konfiguracji o najwyższej średniej dokładności na zbiorze walidacyjnym")
+top10 <- konfig %>% arrange(desc(srednia)) %>% slice(1:10)
 best <- top10 %>% slice(1)
 ```
 
-Najlepsza konfiguracja według zbioru walidacyjnego (`r best$liczba_neuronow` neuronów, `r best$liczba_epok` epok, `r best$aktywacja`, `r liczba(best$liczba_danych_treningowych, 0)` przykładów uczących) osiągnęła średnio `r proc(best$wal)` dokładności na zbiorze walidacyjnym i `r proc(best$srednia)` na zbiorze testowym, przy bardzo małym rozrzucie. W pierwszej dziesiątce znalazły się wyłącznie sieci z 30–50 neuronami, uczone przez co najmniej `r min(top10$liczba_epok)` epok, na zbiorach liczących 28 000 lub 56 000 przykładów. Funkcję sigmoidalną wykorzystywało `r sum(top10$aktywacja == "sigmoid")` z nich, a pozostałe tangens hiperboliczny.
+Najlepsza konfiguracja według zbioru walidacyjnego (`r best$liczba_neuronow` neuronów, `r best$liczba_epok` epok, `r best$aktywacja`, `r liczba(best$liczba_danych_treningowych, 0)` przykładów uczących) osiągnęła średnio `r proc(best$srednia)` dokładności na zbiorze walidacyjnym przy bardzo małym rozrzucie. Dopiero dla tej konfiguracji wyznaczono dokładność na zbiorze testowym, która wyniosła średnio `r proc(best$test)` i stanowi końcową ocenę modelu. W pierwszej dziesiątce znalazły się wyłącznie sieci z 30–50 neuronami, uczone przez co najmniej `r min(top10$liczba_epok)` epok, na zbiorach liczących 28 000 lub 56 000 przykładów. Funkcję sigmoidalną wykorzystywało `r sum(top10$aktywacja == "sigmoid")` z nich, a tangens hiperboliczny `r sum(top10$aktywacja == "tanh")`.
 
 # Podsumowanie
 
-Prosta sieć z jedną warstwą ukrytą, zaimplementowana od podstaw i uczona z użyciem błędu średniokwadratowego zamiast entropii krzyżowej, okazała się skuteczna. Najlepsza konfiguracja, wybrana na podstawie zbioru walidacyjnego, rozpoznawała poprawnie `r proc(best$srednia, 1)` cyfr z niezależnego zbioru testowego. Jest to wynik porównywalny z pracami z przeglądu literatury (92–97,65%), mimo braku Softmaxa, entropii krzyżowej i zaawansowanych optymalizatorów.
+Prosta sieć z jedną warstwą ukrytą, zaimplementowana od podstaw i uczona z użyciem błędu średniokwadratowego zamiast entropii krzyżowej, okazała się skuteczna. Najlepsza konfiguracja, wybrana na podstawie zbioru walidacyjnego, rozpoznawała poprawnie `r proc(best$test, 1)` cyfr z niezależnego zbioru testowego. Jest to wynik porównywalny z pracami z przeglądu literatury (92–97,65%), mimo braku Softmaxa, entropii krzyżowej i zaawansowanych optymalizatorów.
 
 Najważniejsze wnioski:
 
