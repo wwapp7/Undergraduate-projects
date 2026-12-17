@@ -57,7 +57,8 @@ install.packages(c("readxl", "dplyr", "tidyr", "ggplot2", "psych", "knitr",
                    "kableExtra", "dbscan", "rmdformats", "svglite"))
 ```
 
-Then open `Rynki-pracy-w-miastach.Rmd` in RStudio and click **Knit**, or run:
+Then open `Porzadkowanie-liniowe-oraz-analiza-skupien.Rmd`
+in RStudio and click **Knit**, or run:
 
 ```r
 rmarkdown::render("Porzadkowanie-liniowe-oraz-analiza-skupien.Rmd")
