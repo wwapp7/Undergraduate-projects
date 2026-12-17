@@ -77,11 +77,14 @@ Own calculations and visualisations based on Stooq data.
 .
 ├── app.R
 ├── data/
-│   ├── avgo_us_d.csv
-│   └── ...
+│   └── README.md
 ├── README.md
 └── .gitignore
 ```
+
+The required CSV files must be obtained separately.
+See [Data Acquisition Instructions](data/README.md)
+before running the application.
 
 ## Running locally
 
