@@ -20,23 +20,26 @@ The benchmark instances originate from
 [TSPLIB](https://comopt.ifi.uni-heidelberg.de/software/TSPLIB95/),
 maintained at Heidelberg University.
 
-The following symmetric TSP instances are used:
-
-- `att48` – 48 cities
-- `pr76` – 76 cities
-- `bier127` – 127 cities
-
 The benchmark distance matrices are not redistributed
 within this repository due to unconfirmed redistribution rights.
 
-Instructions for obtaining and preparing the benchmark
-data are available in the [data directory](data/README.md).
+The required matrices can be generated automatically using
+the provided `data/przygotuj_dane.py` script.
+
+See [Data Acquisition and Preparation](data/README.md)
+for detailed instructions.
+
+For `pr76` and `bier127`, Euclidean distances are not rounded
+to integers in order to reproduce the original experiment.
+Therefore, the published TSPLIB optimal tour lengths are
+used as reference values rather than guaranteed exact optima
+for these distance matrices.
 
 The results stored in `wyniki/` were generated as part
 of the authors' computational experiments.
 
 **Reference:** Reinelt, G. (1991). TSPLIB – A Traveling
-Salesman Problem Library. ORSA Journal on Computing,
+Salesman Problem Library. *ORSA Journal on Computing*,
 3(4), 376–384.
 
 ## Algorithms
@@ -52,7 +55,11 @@ Salesman Problem Library. ORSA Journal on Computing,
 | Genetic algorithm with modifications | `algorytmy/genetyczny_z_modyfikacjami.py`, `algorytmy/genetyczny_warianty.py` | three crossover modifications (see below) |
 | Ant colony optimisation | `algorytmy/mrowkowy.py` | number of ants, iterations, evaporation rate ρ |
 
-## Best results (gap to the optimum)
+## Best Results (Gap to the TSPLIB Reference Value)
+
+<img width="691" height="412" alt="image" src="https://github.com/user-attachments/assets/24762273-80e2-4a80-8e26-098baa6ca684" />
+*Best and median percentage gaps from reference optimal tour lengths across three TSPLIB instances. Lower values indicate better performance.*
+
 
 | Algorithm | 48 cities | 76 cities | 127 cities |
 |---|---|---|---|
@@ -71,7 +78,7 @@ Salesman Problem Library. ORSA Journal on Computing,
 Main conclusions:
 
 - The **move type** mattered most for the local-search methods: *invert* (a 2-opt-like segment reversal) was clearly the best and *swap* the worst.
-- **Simulated annealing** reached the optimum for att48 and pr76, but only with slow cooling and many neighbours per iteration, which made the runs long.
+- **Simulated annealing** reached the optimum for att48 and matched the published TSPLIB reference value for pr76 to the reported precision.
 - **Ant colony optimisation** depended strongly on the evaporation rate ρ. The initial pheromone (1) is orders of magnitude larger than a single deposit Q/L. With low ρ, the colony keeps sampling tours almost only by distance for over 100 iterations, while with ρ ≥ 0.5 it starts learning within a few iterations. The simple variant used here (α = β = 1, no elitist ants, no local search) stayed well behind the local-search methods.
 - The **basic genetic algorithm** (random initial population) performed worst: the median gap was 150–300%, and even its best runs were only on a par with nearest neighbour. It had no elitism, roulette selection exerted almost no selection pressure, and its crossover destroyed good sub-tours.
 
@@ -87,6 +94,9 @@ Two complementary studies were run:
 
 - a **variant analysis** (`genetyczny_warianty.py`), which compares the version without modifications, each modification alone and all three combined. It uses fixed parameters (population 100, 1 000 generations, tournament selection, both crossovers, a limit of 5 crossover attempts) on all three instances, with 10 seeded repetitions;
 - a **parameter sweep** of the algorithm with all three modifications (`genetyczny_z_modyfikacjami.py`), run over a full parameter grid for 48 and 76 cities. In this implementation synchronisation is applied only in PMX, and the limit is 10 attempts.
+
+<img width="700" height="438" alt="image" src="https://github.com/user-attachments/assets/0a335c4a-36c3-4de6-ba7e-5487d7d92a8e" />
+*Distribution of percentage gaps for individual and combined crossover modifications using OX and PMX operators across three TSPLIB instances.*
 
 Median gap to the optimum in the variant analysis:
 
@@ -142,7 +152,7 @@ Projekt 1 - Problem komiwojażera/
 ├── tests/                            # unit tests (unittest)
 ├── data/
 │   ├── README.md                     # how to obtain and prepare the distance matrices
-│   ├── przygotuj_dane.py             # downloads TSPLIB instances and generates the matrices
+│   └── przygotuj_dane.py             # downloads TSPLIB instances and generates the matrices
 ├── wyniki/                           # results of all runs (CSV)
 │   ├── solver.csv
 │   ├── nn.csv
@@ -158,9 +168,11 @@ Projekt 1 - Problem komiwojażera/
 
 Each results file contains the parameters of a run, its seed (`ziarno`) for randomised algorithms, the tour length (`odleglosc`), the run time and the tour itself (`trasa`, 1-indexed cities). The column `trasa_zgodna` shows whether the recomputed tour length matches the recorded one.
 
-## Running the code
+## Running the Code
 
-The scripts and unit tests need the distance matrices in `data/`, which are not included in the repository. The first command below downloads the instances from TSPLIB and generates them (see [data/README.md](data/README.md)).
+Run the following commands from the project directory to install dependencies, generate the required distance matrices and execute the unit tests.
+
+See [Data Acquisition and Preparation](data/README.md) for further details.
 
 ```bash
 pip install -r requirements.txt
