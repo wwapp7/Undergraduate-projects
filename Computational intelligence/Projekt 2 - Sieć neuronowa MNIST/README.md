@@ -1,4 +1,4 @@
-![Python](../../.github/badges/python.svg) ![NumPy](../../.github/badges/numpy.svg) ![R Markdown](../../.github/badges/r-markdown.svg) ![Deep Learning](../../.github/badges/deep-learning.svg) ![Neural Networks](../../.github/badges/neural-networks.svg) ![Image Classification](../../.github/badges/image-classification.svg) ![MNIST](../../.github/badges/mnist.svg)
+![Python](../../.github/badges/python.svg) ![NumPy](../../.github/badges/numpy.svg) ![R Markdown](../../.github/badges/r-markdown.svg) ![Deep Learning](../../.github/badges/deep-learning.svg) ![Neural Networks](../../.github/badges/neural-networks.svg) ![Image Classification](../../.github/badges/image-classification.svg) ![MNIST](../../.github/badges/mnist.svg) ![14 Tests Passed](../../.github/badges/14-tests-passed.svg) [![CI](https://github.com/wwapp7/Undergraduate-projects/actions/workflows/mnist.yml/badge.svg?branch=main)](https://github.com/wwapp7/Undergraduate-projects/actions/workflows/mnist.yml)
 
 # Handwritten Digit Recognition – Neural Network on MNIST
 
@@ -58,6 +58,8 @@ Projekt 2 - Sieć neuronowa MNIST/
 ├── Siec-neuronowa-MNIST.pdf     # rendered report
 ├── siec_neuronowa.py            # network implementation and data split (NumPy)
 ├── eksperyment_mnist.py         # trains all 576 networks in parallel
+├── tests/
+│   └── test_siec.py             # unit tests (unittest)
 ├── wciecia.lua                  # Pandoc filter: paragraph indentation
 ├── requirements.txt
 ├── img/logo_agh.png             # title-page logo
@@ -108,6 +110,55 @@ python eksperyment_mnist.py
 
 - **`siec_neuronowa.py`** trains a single example configuration (56 000 training examples, 50 hidden neurons, tanh, 30 epochs) and prints its validation and test accuracy.
 - **`eksperyment_mnist.py`** trains all 576 networks in parallel (`--procesy N` sets the number of processes) and writes `wyniki/SiecNeuronowa_wyniki.csv`. Results are appended as they come in, so an interrupted run resumes where it stopped. The full experiment takes about 1.5–2 hours on a 12-core laptop.
+
+## Unit Testing and Continuous Integration
+
+The project includes 14 automated unit tests implemented using
+Python's built-in `unittest` framework.
+
+The tests cover:
+
+- Derivatives of the activation functions and the MSE loss, checked against finite differences
+- Forward propagation, compared with a direct matrix computation
+- Backpropagation, verified with a numerical gradient check for ReLU, sigmoid and tanh
+- Loss reduction during training
+- Data split: the test set is the official MNIST test part, the validation set is balanced, and the training, validation and test sets are disjoint
+- Stratified sampling of the training sets
+- Reproducibility with fixed random seeds (data split, initial weights, trained weights and accuracy)
+- Consistency of batch accuracy with per-sample predictions
+
+The data-split tests replace the MNIST loader with a small synthetic dataset, so the test suite does not need to download MNIST.
+
+| Metric | Result |
+| :--- | ---: |
+| Total tests | 14 |
+| Passed | 14 |
+| Failed | 0 |
+| Skipped | 0 |
+| Pass rate | 100% |
+
+### Running tests locally
+
+To run all tests from the project directory:
+
+```bash
+python3 -m unittest discover -s tests -v
+```
+
+### Continuous Integration
+
+GitHub Actions automates the testing process by:
+
+- Configuring the Python environment.
+- Installing the required dependencies.
+- Executing the unit test suite.
+
+The workflow runs automatically when changes affecting
+the project are pushed to the main branch or submitted
+through a pull request targeting the main branch.
+It can also be triggered manually.
+
+[View CI workflow and test results](https://github.com/wwapp7/Undergraduate-projects/actions/workflows/mnist.yml)
 
 ## Rendering the report
 
