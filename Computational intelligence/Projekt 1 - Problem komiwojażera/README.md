@@ -142,9 +142,6 @@ Projekt 1 - Problem komiwojażera/
 ├── tests/                            # unit tests (unittest)
 ├── data/
 │   ├── README.md                     # how to obtain and prepare the distance matrices
-│   ├── Dane_TSP_48.xlsx              # distance matrices (not included, see data/README.md)
-│   ├── Dane_TSP_76.xlsx
-│   └── Dane_TSP_127.xlsx
 ├── wyniki/                           # results of all runs (CSV)
 │   ├── solver.csv
 │   ├── nn.csv
