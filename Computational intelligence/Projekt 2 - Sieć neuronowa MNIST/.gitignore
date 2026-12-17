@@ -1,1 +1,13 @@
-/mnist-original.mat
+mnist-original.mat
+*.mat
+__pycache__/
+*.pyc
+.Rhistory
+.RData
+.Rproj.user/
+*_files/
+*.tex
+*.log
+.DS_Store
+data/mnist.npz
+wyniki/archiwum/
