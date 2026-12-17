@@ -34,7 +34,9 @@ Backtest period: 2015–2016, 517 trading days, 5.2 VaR exceedances expected.
 - **No method is rejected:** all three pass the coverage tests (Kupiec and binomial) and Christoffersen's test at the 5% level.
 - **Weighted historical simulation** comes closest to the expected number of exceedances.
 - **Both historical methods** have two exceedances on consecutive days, so their independence p-values are borderline.
-- **EWMA** adapts fastest to changes in volatility and is the only method whose exceedances are clearly independent.
+- **EWMA** adapts fastest to changes in volatility and
+provides the least evidence of serial dependence
+in VaR exceedances.
 
 ## Data Sources and Licensing
 
