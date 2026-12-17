@@ -76,6 +76,9 @@ Own calculations and visualisations based on Stooq data.
 ├── app.R
 ├── data/
 │   └── README.md
+├── renv/                 # renv activation script and settings
+├── renv.lock             # package versions used by the app
+├── .Rprofile             # activates renv in the project folder
 ├── README.md
 └── .gitignore
 ```
@@ -86,15 +89,53 @@ before running the application.
 
 ## Running locally
 
-Requires R 4.1 or newer.
+The package versions used by the app are recorded in `renv.lock` (R 4.3.1). To restore the same environment, open R in the project folder and run:
 
 ```r
-install.packages(c("shiny", "bslib", "readr", "dplyr", "tidyr",
-                   "ggplot2", "NbClust", "cluster", "DT"))
+install.packages("renv")
+renv::restore()
+```
+
+When R is started in the project folder, `.Rprofile` activates the project library automatically. Then start the app:
+
+```r
 shiny::runApp()
 ```
 
-Run it from the project folder. In RStudio you can also open `app.R` and click **Run App**.
+In RStudio you can also open `app.R` and click **Run App**.## Project structure
+
+```
+.
+├── app.R
+├── data/
+│   └── README.md
+├── renv/                 # renv activation script and settings
+├── renv.lock             # package versions used by the app
+├── .Rprofile             # activates renv in the project folder
+├── README.md
+└── .gitignore
+```
+
+The required CSV files must be obtained separately.
+See [Data Acquisition Instructions](data/README.md)
+before running the application.
+
+## Running locally
+
+The package versions used by the app are recorded in `renv.lock` (R 4.3.1). To restore the same environment, open R in the project folder and run:
+
+```r
+install.packages("renv")
+renv::restore()
+```
+
+When R is started in the project folder, `.Rprofile` activates the project library automatically. Then start the app:
+
+```r
+shiny::runApp()
+```
+
+In RStudio you can also open `app.R` and click **Run App**.
 
 ## Course
 
