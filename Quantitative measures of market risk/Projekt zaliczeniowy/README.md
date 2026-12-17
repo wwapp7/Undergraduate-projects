@@ -63,12 +63,14 @@ Own calculations based on Stooq data.
 
 ## Running the report
 
-Install the required packages:
+The package versions used to render the report are recorded in `renv.lock`. To restore the same environment, open R in the project folder and run:
 
 ```r
-install.packages(c("dplyr", "tidyr", "ggplot2", "psych", "knitr", "kableExtra",
-                   "rmdformats", "svglite"))
+install.packages("renv")
+renv::restore()
 ```
+
+When R is started in the project folder, `.Rprofile` activates the project library automatically. The report was rendered with R 4.3.1.
 
 Then open `Ilosciowe-miary-ryzyka.Rmd` in RStudio and click **Knit**, or run:
 
