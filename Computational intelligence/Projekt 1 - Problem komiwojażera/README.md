@@ -1,4 +1,4 @@
-![Python](../../.github/badges/python.svg) ![R Markdown](../../.github/badges/r-markdown.svg) ![Optimization](../../.github/badges/optimization.svg) ![Travelling Salesman Problem](../../.github/badges/travelling-salesman-problem.svg) ![Metaheuristics](../../.github/badges/metaheuristics.svg) ![Algorithm Benchmarking](../../.github/badges/algorithm-benchmarking.svg)
+![Python](../../.github/badges/python.svg) ![R Markdown](../../.github/badges/r-markdown.svg) ![Optimization](../../.github/badges/optimization.svg) ![Travelling Salesman Problem](../../.github/badges/travelling-salesman-problem.svg) ![Metaheuristics](../../.github/badges/metaheuristics.svg) ![Algorithm Benchmarking](../../.github/badges/algorithm-benchmarking.svg) [![CI](https://github.com/wwapp7/Undergraduate-projects/actions/workflows/tsp.yml/badge.svg?branch=main)](https://github.com/wwapp7/Undergraduate-projects/actions/workflows/tsp.yml)
 
 # Travelling Salesman Problem – Comparison of Optimisation Algorithms
 
@@ -208,6 +208,30 @@ from mrowkowy import wczytaj_dane, algorytm_mrowkowy
 odleglosci = wczytaj_dane("data/Dane_TSP_48.xlsx")
 dlugosc, trasa, czas = algorytm_mrowkowy(odleglosci, liczba_mrowek=100, liczba_iteracji=100, rho=0.5)
 ```
+
+## Unit Testing and Continuous Integration
+
+The project includes automated unit tests implemented
+using Python's `unittest` framework.
+
+To run the test suite locally:
+
+```bash
+python3 -m unittest discover -s tests -v
+```
+
+GitHub Actions automates the testing process by:
+
+- Configuring the Python environment.
+- Installing the required dependencies.
+- Preparing the TSPLIB distance matrices.
+- Executing the unit test suite.
+
+The workflow runs automatically whenever changes affecting
+the project are pushed to the repository and can also be
+triggered manually.
+
+[View CI workflow and test results](https://github.com/wwapp7/Undergraduate-projects/actions/workflows/tsp.yml)
 
 ## Rendering the report
 
