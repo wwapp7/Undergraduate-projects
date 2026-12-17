@@ -69,6 +69,16 @@ All variables except wages are expressed per 10,000 inhabitants.
 - A 1% increase in marriages, wages or registered businesses is associated with a 1.09%, 0.63% and 0.76% decrease in unemployment, respectively.
 - X2 acts as a catalyst. It is negatively correlated with X3 and X4 and barely correlated with Y, so its significance largely comes from the catalysis effect.
 
+## Limitations
+
+- The analysis is based on cross-sectional data from 2016.
+- The final model explains a relatively small proportion
+  of the variation in county-level unemployment.
+- Removing high-leverage observations may affect the
+  generalisability of the estimated relationships.
+- The estimated relationships should not be interpreted
+  as causal effects.
+
 ## Files
 
 | File | Contents |
