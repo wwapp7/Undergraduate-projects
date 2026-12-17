@@ -93,6 +93,9 @@ as part of this project.
 The dataset license is separate from the licensing status
 of the project's source code and report.
 
+For detailed instructions on obtaining the dataset, see
+[Data Acquisition Instructions](data/README.md).
+
 ## Running the network
 
 The dataset is not included in the repository (≈55 MB). Download `mnist-original.mat` from [Kaggle – MNIST original](https://www.kaggle.com/datasets/avnishnish/mnist-original) and place it in a `data/` folder next to `siec_neuronowa.py`. If the file is missing, the scripts download MNIST with scikit-learn instead.
