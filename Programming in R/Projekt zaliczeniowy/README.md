@@ -6,8 +6,7 @@ An interactive R Shiny dashboard that groups stocks by how similarly their price
 
 The app's interface is in Polish.
 
-<img width="1362" height="611" alt="image" src="https://github.com/user-attachments/assets/75500ec0-4a67-4ba2-9c31-a14b7ce44b2c" />
-
+<img width="1414" height="611" alt="image" src="https://github.com/user-attachments/assets/f8ed3a3a-cbfc-4af5-b00e-c3737e17a8eb" />
 
 ## Features
 
