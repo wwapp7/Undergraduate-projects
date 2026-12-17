@@ -19,8 +19,7 @@ The app's interface is in Polish.
 - **Cluster chart**: prices indexed to 100 on the first trading day of 2022. Stocks in the selected group are coloured and the rest are shown in grey for context.
 - Dark theme built with `bslib` (Bootstrap 5).
 
-<img width="1205" height="247" alt="image" src="https://github.com/user-attachments/assets/471dbe37-2167-4662-af24-69c076a6c907" />
-
+<img width="1258" height="241" alt="image" src="https://github.com/user-attachments/assets/16558e6f-19e2-4c90-961a-9a16f1b85403" />
 
 ## Method
 
