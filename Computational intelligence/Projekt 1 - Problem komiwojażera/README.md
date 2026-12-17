@@ -4,7 +4,7 @@
 
 [View the full PDF report](Problem-komiwojazera.pdf)
 
-A comparison of seven heuristics and metaheuristics for the symmetric Travelling Salesman Problem on three classic TSPLIB instances. Every algorithm was run over a grid of its parameters, and all saved tours were re-verified against the distance matrices. Every randomised run uses its own fixed seed, so the whole experiment (except Excel Solver) can be reproduced exactly with the scripts in `algorytmy/`. Solution quality is measured as the gap to the known optimum.
+A comparison of seven heuristics and metaheuristics for the symmetric Travelling Salesman Problem on three classic TSPLIB instances. Every algorithm was run over a grid of its parameters, and all saved tours were re-verified against the distance matrices. Every randomised run uses its own fixed seed, so the whole experiment (except Excel Solver) can be reproduced exactly with the scripts in `algorytmy/`. Solution quality is measured as the percentage gap to the published TSPLIB reference optimal tour length.
 
 ## Instances
 
@@ -57,7 +57,7 @@ Salesman Problem Library. *ORSA Journal on Computing*,
 
 ## Best Results (Gap to the TSPLIB Reference Value)
 
-<img width="691" height="412" alt="image" src="https://github.com/user-attachments/assets/24762273-80e2-4a80-8e26-098baa6ca684" />
+<img width="691" height="412" alt="Comparison of TSP optimisation algorithms" src="https://github.com/user-attachments/assets/24762273-80e2-4a80-8e26-098baa6ca684" />
 
 *Best and median percentage gaps from reference optimal tour lengths across three TSPLIB instances. Lower values indicate better performance.*
 
@@ -96,7 +96,7 @@ Two complementary studies were run:
 - a **variant analysis** (`genetyczny_warianty.py`), which compares the version without modifications, each modification alone and all three combined. It uses fixed parameters (population 100, 1 000 generations, tournament selection, both crossovers, a limit of 5 crossover attempts) on all three instances, with 10 seeded repetitions;
 - a **parameter sweep** of the algorithm with all three modifications (`genetyczny_z_modyfikacjami.py`), run over a full parameter grid for 48 and 76 cities. In this implementation synchronisation is applied only in PMX, and the limit is 10 attempts.
 
-<img width="700" height="438" alt="image" src="https://github.com/user-attachments/assets/0a335c4a-36c3-4de6-ba7e-5487d7d92a8e" />
+<img width="700" height="438" alt="Impact of genetic algorithm crossover modifications" src="https://github.com/user-attachments/assets/0a335c4a-36c3-4de6-ba7e-5487d7d92a8e" />
 
 *Distribution of percentage gaps for individual and combined crossover modifications using OX and PMX operators across three TSPLIB instances.*
 
@@ -177,9 +177,8 @@ Run the following commands from the project directory to install dependencies, g
 See [Data Acquisition and Preparation](data/README.md) for further details.
 
 ```bash
-pip install -r requirements.txt
+python3 -m pip install -r requirements.txt
 python3 data/przygotuj_dane.py
-python3 -m unittest discover tests
 ```
 
 Each experiment script runs the full parameter grid of one algorithm in parallel and writes its CSV file to `wyniki/`. Results are appended as they come in, so an interrupted script resumes where it stopped. Each script accepts two options:
