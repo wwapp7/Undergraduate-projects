@@ -39,6 +39,37 @@ Pick the starting line-ups, then add goals, cards and substitutions. Everything 
 <img width="1082" height="643" alt="image" src="https://github.com/user-attachments/assets/329d2d62-2c7e-4f08-996a-d78f4fca97b7" />
 
 
+## Architecture
+
+The application separates the domain model and business logic
+from the user interface. The core library is shared by the WPF
+desktop application, the console demonstration and the unit tests.
+
+```mermaid
+flowchart TD
+    WPF["LigaPilkarska.Wpf<br/>Desktop Application"]
+    DEMO["LigaPilkarska.Demo<br/>Console Application"]
+    TEST["LigaPilkarska.Tests<br/>xUnit Unit Tests"]
+    CORE["LigaPilkarska<br/>Domain Model and Business Logic"]
+    XML[("XML Data<br/>Persistence")]
+
+    WPF --> CORE
+    DEMO --> CORE
+    TEST --> CORE
+    CORE <--> XML
+
+    classDef ui fill:#172554,stroke:#60a5fa,color:#93c5fd
+    classDef core fill:#052e16,stroke:#4ade80,color:#86efac
+    classDef test fill:#2e1065,stroke:#a78bfa,color:#c4b5fd
+    classDef data fill:#451a03,stroke:#f59e0b,color:#fcd34d
+
+    class WPF,DEMO ui
+    class CORE core
+    class TEST test
+    class XML data
+```
+
+
 ## Project structure
 
 | Project | Description |
