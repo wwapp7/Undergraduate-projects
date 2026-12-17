@@ -12,7 +12,7 @@ The report is written in Polish.
 
 A simulation of the central limit theorem for log-normal data with σ = 1/8, 1 and 10 and sample sizes from 5 to 1,000 (300 sample means each). It also covers the squared data, which follow a log-normal distribution with parameter 2σ. For each setting, the simulated mean, standard deviation, skewness and kurtosis of the sample mean are compared with their exact theoretical values.
 
-- For σ = 1/8, the sample mean is normal already at n = 5.
+- For σ = 1/8, the sampling distribution of the sample mean is already approximately normal at n = 5.
 - For σ = 1, normality is rejected up to n ≈ 100. Skewness falls at the theoretical rate 1/√n.
 - For σ = 10, a single observation dominates every sample. Convergence would need about 10⁴³ observations.
 - Squaring the data slows convergence dramatically: for σ = 1, even n = 1,000 is not enough.
