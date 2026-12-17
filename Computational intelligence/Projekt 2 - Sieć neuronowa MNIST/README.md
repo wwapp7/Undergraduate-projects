@@ -17,7 +17,7 @@ The network is implemented without any deep-learning framework:
 | Output layer | 10 neurons, tanh (predicted digit = neuron with the highest output) |
 | Loss | Mean squared error (instead of the usual softmax + cross-entropy) |
 | Training | Per-sample gradient descent, learning rate 0.1 |
-| Metric | Accuracy on the official MNIST test set (model selection on a separate validation set) |
+| Metric | Accuracy: validation set for the analysis and model selection, official MNIST test set for the final estimate |
 
 ## Experiment
 
@@ -27,7 +27,7 @@ The data were split into three disjoint parts:
 - **validation set:** 4 000 images (400 per digit) taken from the official training part;
 - **training sets:** drawn from the remaining 56 000 images, keeping the class proportions.
 
-The best configuration was chosen on the validation set only, and its test accuracy is the final estimate. All combinations of the parameters below were tested, and each combination was repeated three times with fixed seeds (192 configurations × 3 = 576 networks):
+The whole analysis of hyperparameter effects and the choice of the best configuration use the validation set only. The test set is used once, for the final estimate of the chosen configuration, so it stays independent of every decision made during the analysis. All combinations of the parameters below were tested, and each combination was repeated three times with fixed seeds (192 configurations × 3 = 576 networks):
 
 | Parameter | Values |
 |---|---|
@@ -39,7 +39,7 @@ The best configuration was chosen on the validation set only, and its test accur
 ## Key findings
 
 - **The best configuration** on the validation set (56 000 training examples, 50 neurons, 50 epochs, sigmoid) reached **95.3%** mean validation accuracy and **95.2%** mean test accuracy. This is comparable to the simple fully connected networks reported in the literature (92–97.65%), despite using MSE and plain gradient descent.
-- **Training set size** was the most important factor, explaining about 30% of the variance in accuracy (η²). It was followed by the number of hidden neurons (20%) and the activation function (20%). The number of epochs explained only 2%, but more epochs reduced the number of failed runs.
+- **Training set size** was the most important factor, explaining about 30% of the variance in validation accuracy (η²). It was followed by the number of hidden neurons (20%) and the activation function (20%). The number of epochs explained only 2%, but more epochs reduced the number of failed runs.
 - **10 hidden neurons** were a bottleneck. Accuracy improved steadily up to 50 neurons.
 - **Sigmoid was the best activation function** in all 64 combinations of training set size, neurons and epochs, and it gave the most repeatable results. ReLU was the least stable: with per-sample updates and a fixed learning rate of 0.1, many ReLU networks failed to learn, especially with 10 hidden neurons. Tanh was in between.
 
