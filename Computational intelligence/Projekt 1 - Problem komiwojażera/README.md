@@ -4,7 +4,7 @@
 
 [View the full PDF report](Problem-komiwojazera.pdf)
 
-A comparison of seven heuristics and metaheuristics for the symmetric Travelling Salesman Problem on three classic TSPLIB instances. Every algorithm was run over a grid of its parameters, and all saved tours were re-verified against the distance matrices. Solution quality is measured as the gap to the known optimum.
+A comparison of seven heuristics and metaheuristics for the symmetric Travelling Salesman Problem on three classic TSPLIB instances. Every algorithm was run over a grid of its parameters, and all saved tours were re-verified against the distance matrices. Every randomised run uses its own fixed seed, so the whole experiment (except Excel Solver) can be reproduced exactly with the scripts in `algorytmy/`. Solution quality is measured as the gap to the known optimum.
 
 ## Instances
 
@@ -58,22 +58,22 @@ Salesman Problem Library. ORSA Journal on Computing,
 |---|---|---|---|
 | Excel Solver | 0.24% | 1.28% | 14.92% |
 | Nearest neighbour | 13.02% | 21.04% | 13.26% |
-| Multi-start hill climbing | 0.09% | 0.32% | 3.22% |
-| **Simulated annealing** | **0.00%** | **0.00%** | **0.03%** |
+| Multi-start hill climbing | 0.00% | 0.60% | 3.37% |
+| **Simulated annealing** | **0.00%** | **0.00%** | **0.01%** |
 | Tabu search | 0.00% | 0.95% | 0.39% |
-| Genetic algorithm (basic version) | 2.69% | 5.35% | 5.84% |
-| GA with all modifications (parameter sweep)¹ | 0.40% | 0.41% | – |
+| Genetic algorithm (basic version) | 6.04% | 16.55% | 14.72% |
+| GA with all modifications (parameter sweep)¹ | 0.09% | 0.00% | – |
 | Ant colony optimisation | 4.03% | 8.64% | 11.88% |
 | GA with all modifications (variant analysis, small budget) | 3.78% | 5.66% | 7.12% |
 
-¹ Recorded lengths, which are upper bounds (see *Notes on the data*). The parameter sweep covered only 48 and 76 cities.
+¹ The parameter sweep covered only 48 and 76 cities.
 
 Main conclusions:
 
 - The **move type** mattered most for the local-search methods: *invert* (a 2-opt-like segment reversal) was clearly the best and *swap* the worst.
 - **Simulated annealing** reached the optimum for att48 and pr76, but only with slow cooling and many neighbours per iteration, which made the runs long.
 - **Ant colony optimisation** depended strongly on the evaporation rate ρ. The initial pheromone (1) is orders of magnitude larger than a single deposit Q/L. With low ρ, the colony keeps sampling tours almost only by distance for over 100 iterations, while with ρ ≥ 0.5 it starts learning within a few iterations. The simple variant used here (α = β = 1, no elitist ants, no local search) stayed well behind the local-search methods.
-- The **basic genetic algorithm** started mostly from nearest-neighbour tours and almost never improved on them. It had no elitism, and its crossover destroyed good sub-tours.
+- The **basic genetic algorithm** (random initial population) performed worst: the median gap was 150–300%, and even its best runs were only on a par with nearest neighbour. It had no elitism, roulette selection exerted almost no selection pressure, and its crossover destroyed good sub-tours.
 
 ## Genetic algorithm modifications
 
@@ -108,12 +108,15 @@ Median gap to the optimum in the variant analysis:
 - **Parent reversal** on its own did not help: in the symmetric TSP a reversed tour has the same length.
 - **With PMX, the modifications complemented each other:** all three together beat every single modification by a wide margin. With OX, repeated crossover alone was best, because the other two modifications hurt this operator.
 
-## Notes on the data
+## Reproducibility
 
-- **GA fitness function:** in `genetyczny.py` and `genetyczny_z_modyfikacjami.py` the fitness function counts the closing edge (last city → first city) twice. The scripts are kept exactly as they were run. For the basic version, tour lengths were recomputed from the saved tours (`odleglosc`), and the recorded value is kept in `odleglosc_zapisana`. The parameter sweep did not save tours, so its recorded lengths are upper bounds. `genetyczny_warianty.py` uses the correct tour length.
-- **Ant colony optimisation:** `mrowkowy.py` uses NumPy throughout. The heuristic information 1/d is computed once, the pheromone × heuristic weights once per iteration, and the next city is drawn with `random.choices()`. Tour lengths and pheromone evaporation and deposit are vectorised, and the deposit includes the closing edge of each tour. Pheromone starts at 1 and Q = 1. The grid was run with 3 seeded repetitions per combination.
-- **Simulated annealing (48 cities):** 63 runs have a recorded length but no saved tour, so they could not be verified.
-- **Run times** were measured on different laptops under different conditions and should be treated as indicative only.
+- **Seeds:** every run of a randomised algorithm has its own seed derived from its parameters, so results do not depend on the order of runs or the number of processes. Starting tours for tabu search and simulated annealing are stored in `algorytmy/trasy_startowe.py`.
+- **Exact reproduction of the original runs:** nearest neighbour (251/251 runs), ant colony optimisation (576/576) and tabu search (480/480) give exactly the same tour lengths and tours as the original experiment. This was verified when the experiment was re-run: with `--od-nowa`, the scripts move the previous results to `wyniki/archiwum/` and compare the new results with them.
+- **Re-run experiments:** the original hill climbing, simulated annealing and genetic algorithm runs were not seeded, so these grids were re-run with fixed seeds (3 repetitions per combination; 1 for the GA parameter sweep). Simulated annealing uses the original starting tours, including one recovered from the original results. Hill climbing and simulated annealing results are statistically consistent with the original ones. The basic GA results differ substantially, because the original runs partly started from nearest-neighbour tours, while the code in this repository starts from a random population.
+- **GA fitness fix:** the original `genetyczny.py` and `genetyczny_z_modyfikacjami.py` counted the closing edge of a tour twice. This was fixed before the re-run, and `tests/test_genetyczny.py` checks the tour length. The original code and results are available in the repository history.
+- **Speed-ups without changing results:** the distance matrix is read from plain Python lists instead of a pandas DataFrame, and the GA crossover operators use sets instead of list scans. With the same seed, the optimised code returns exactly the same tours as the original logic, which the unit tests verify. Hill climbing, simulated annealing and tabu search run 20–30× faster, and the GA 3–14× faster.
+- **Ant colony optimisation:** `mrowkowy.py` uses NumPy throughout. The heuristic information 1/d is computed once, the pheromone × heuristic weights once per iteration, and the next city is drawn with `random.choices()`. Tour lengths and pheromone evaporation and deposit are vectorised, and the deposit includes the closing edge of each tour. Pheromone starts at 1 and Q = 1.
+- **Run times** were measured with several runs in parallel, and Excel Solver and the GA variant analysis were run on other computers, so they should be treated as indicative only.
 
 ## Repository structure
 
@@ -131,9 +134,15 @@ Projekt 1 - Problem komiwojażera/
 │   ├── genetyczny.py                 # genetic algorithm (basic version)
 │   ├── genetyczny_z_modyfikacjami.py # GA with all three modifications (parameter sweep)
 │   ├── genetyczny_warianty.py        # GA with switchable modifications (variant analysis)
-│   └── mrowkowy.py                   # ant colony optimisation
+│   ├── mrowkowy.py                   # ant colony optimisation
+│   ├── trasy_startowe.py             # starting tours for tabu search and simulated annealing
+│   ├── wspolne.py                    # shared code of the experiment scripts
+│   ├── eksperyment_*.py              # one experiment script per algorithm
+│   └── uruchom_wszystko.py           # runs all experiment scripts one after another
+├── tests/                            # unit tests (unittest)
 ├── data/
-│   ├── Dane_TSP_48.xlsx              # distance matrices
+│   ├── README.md                     # how to obtain and prepare the distance matrices
+│   ├── Dane_TSP_48.xlsx              # distance matrices (not included, see data/README.md)
 │   ├── Dane_TSP_76.xlsx
 │   └── Dane_TSP_127.xlsx
 ├── wyniki/                           # results of all runs (CSV)
@@ -149,21 +158,41 @@ Projekt 1 - Problem komiwojażera/
 └── img/logo_agh.png                  # title-page logo
 ```
 
-Each results file contains the parameters of a run, the tour length (`odleglosc`), the run time and, where available, the tour itself (`trasa`, 1-indexed cities). The column `trasa_zgodna` shows whether the recomputed tour length matches the recorded one.
+Each results file contains the parameters of a run, its seed (`ziarno`) for randomised algorithms, the tour length (`odleglosc`), the run time and the tour itself (`trasa`, 1-indexed cities). The column `trasa_zgodna` shows whether the recomputed tour length matches the recorded one.
 
 ## Running the code
 
-Each file in `algorytmy/` implements one algorithm as a function, together with a `wczytaj_dane()` helper that reads a distance matrix. For example:
+The scripts and unit tests need the distance matrices in `data/` (see [data/README.md](data/README.md)).
 
 ```bash
 pip install -r requirements.txt
-cd algorytmy
+python3 -m unittest discover tests
 ```
 
+Each experiment script runs the full parameter grid of one algorithm in parallel and writes its CSV file to `wyniki/`. Results are appended as they come in, so an interrupted script resumes where it stopped. Each script accepts two options:
+
+- `--procesy N` sets the number of processes. The default is all cores but one.
+- `--od-nowa` moves the existing results to `wyniki/archiwum/` and starts from scratch.
+
+```bash
+python3 algorytmy/eksperyment_nn.py --od-nowa
+python3 algorytmy/eksperyment_mrowkowy.py --od-nowa
+python3 algorytmy/eksperyment_wspinaczka.py
+python3 algorytmy/eksperyment_tabu.py
+python3 algorytmy/eksperyment_wyzarzanie.py
+python3 algorytmy/eksperyment_ga.py
+```
+
+`python3 algorytmy/uruchom_wszystko.py` runs all of them one after another with the same options. On a 12-core laptop the whole experiment takes about 6–7 hours, mostly for the genetic algorithm and the slow-cooling simulated annealing runs.
+
+Each algorithm can also be used on its own, for example:
+
 ```python
+import sys
+sys.path.insert(0, "algorytmy")
 from mrowkowy import wczytaj_dane, algorytm_mrowkowy
 
-odleglosci = wczytaj_dane("../data/Dane_TSP_48.xlsx")
+odleglosci = wczytaj_dane("data/Dane_TSP_48.xlsx")
 dlugosc, trasa, czas = algorytm_mrowkowy(odleglosci, liczba_mrowek=100, liczba_iteracji=100, rho=0.5)
 ```
 

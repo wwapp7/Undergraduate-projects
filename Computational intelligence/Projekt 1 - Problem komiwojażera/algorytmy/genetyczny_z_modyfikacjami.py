@@ -9,8 +9,8 @@ def wczytaj_dane(plik):
 
 
 def oblicz_dlugosc_trasy(kombinacja, dane):
-    return sum(dane[kombinacja[i - 1], kombinacja[i]] for i in range(len(kombinacja))) + dane[
-        kombinacja[-1], kombinacja[0]]
+    trasa = np.asarray(kombinacja)
+    return sum(dane[np.roll(trasa, 1), trasa].tolist())
 
 
 def selekcja_turniejowa(populacja, oceny, wielkosc_turnieju=3):
@@ -19,11 +19,16 @@ def selekcja_turniejowa(populacja, oceny, wielkosc_turnieju=3):
     return populacja[najlepszy]
 
 
+_ruletka = {"oceny": None, "prawdopodobienstwa": None}
+
+
 def selekcja_ruletkowa(populacja, oceny):
-    odwrocone_oceny = [1 / ocena for ocena in oceny]
-    suma_ocen = sum(odwrocone_oceny)
-    prawdopodobienstwa = [ocena / suma_ocen for ocena in odwrocone_oceny]
-    indeks = np.random.choice(range(len(populacja)), p=prawdopodobienstwa)
+    if _ruletka["oceny"] is not oceny:
+        odwrocone_oceny = [1 / ocena for ocena in oceny]
+        suma_ocen = sum(odwrocone_oceny)
+        _ruletka["oceny"] = oceny
+        _ruletka["prawdopodobienstwa"] = [ocena / suma_ocen for ocena in odwrocone_oceny]
+    indeks = np.random.choice(range(len(populacja)), p=_ruletka["prawdopodobienstwa"])
     return populacja[indeks]
 
 
@@ -32,54 +37,46 @@ def krzyzowanie_pmx(parent1, parent2):
     a, b = sorted(random.sample(range(size), 2))
 
     def synchronizuj_miasta(p1, p2, b):
-        while p1[(b + 1) % size] != p2[(b + 1) % size]:
-            p1 = p1[1:] + p1[:1]
-        return p1
+        przesuniecie = (p1.index(p2[(b + 1) % size]) - (b + 1)) % size
+        if przesuniecie == 0:
+            return p1
+        return p1[przesuniecie:] + p1[:przesuniecie]
 
     parent1 = synchronizuj_miasta(parent1, parent2, b)
 
-    child1 = [None] * size
-    child2 = [None] * size
+    def utworz_dziecko(srodek, dawca):
+        dziecko = [None] * size
+        dziecko[a:b + 1] = srodek[a:b + 1]
+        obecne = set(dziecko[a:b + 1])
+        pozycje = {gen: i for i, gen in enumerate(srodek)}
+        for i in range(size):
+            if i < a or i > b:
+                gene = dawca[i]
+                while gene in obecne:
+                    gene = dawca[pozycje[gene]]
+                dziecko[i] = gene
+                obecne.add(gene)
+        return dziecko
 
-    child1[a:b + 1] = parent1[a:b + 1]
-    child2[a:b + 1] = parent2[a:b + 1]
-
-    for i in range(size):
-        if i < a or i > b:
-            gene = parent2[i]
-            while gene in child1:
-                gene = parent2[parent1.index(gene)]
-            child1[i] = gene
-
-    for i in range(size):
-        if i < a or i > b:
-            gene = parent1[i]
-            while gene in child2:
-                gene = parent1[parent2.index(gene)]
-            child2[i] = gene
-
-    return child1, child2
+    return utworz_dziecko(parent1, parent2), utworz_dziecko(parent2, parent1)
 
 def krzyzowanie_ox(parent1, parent2):
     size = len(parent1)
     a, b = sorted(random.sample(range(size), 2))
-    child1 = [None] * size
-    child2 = [None] * size
 
-    child1[a:b+1] = parent1[a:b+1]
-    child2[a:b+1] = parent2[a:b+1]
+    def utworz_dziecko(srodek, dawca):
+        dziecko = [None] * size
+        dziecko[a:b + 1] = srodek[a:b + 1]
+        obecne = set(dziecko[a:b + 1])
+        pozycja = (b + 1) % size
+        for gen in dawca:
+            if gen not in obecne:
+                dziecko[pozycja] = gen
+                obecne.add(gen)
+                pozycja = (pozycja + 1) % size
+        return dziecko
 
-    def fill_child(child, parent):
-        current_pos = (b + 1) % size
-        for gene in parent:
-            if gene not in child:
-                child[current_pos] = gene
-                current_pos = (current_pos + 1) % size
-
-    fill_child(child1, parent2)
-    fill_child(child2, parent1)
-
-    return child1, child2
+    return utworz_dziecko(parent1, parent2), utworz_dziecko(parent2, parent1)
 
 
 def mutacja(indywidual, prawdopodobienstwo_mutacji):
@@ -105,8 +102,6 @@ def algorytm_genetyczny(dane, wielkosc_populacji, prawdopodobienstwo_mutacji, li
         if oceny[najlepszy_idx] < najlepsza_odleglosc:
             najlepsza_odleglosc = oceny[najlepszy_idx]
             najlepsza_kombinacja = populacja[najlepszy_idx]
-
-        print(f"Generacja {generacja + 1}/{liczba_generacji}: Najlepsza odległość = {najlepsza_odleglosc}")
 
         rodzice = [metoda_selekcji(populacja, oceny) for _ in range(wielkosc_populacji)]
 
@@ -144,49 +139,3 @@ def algorytm_genetyczny(dane, wielkosc_populacji, prawdopodobienstwo_mutacji, li
 
     czas = time.time() - start_time
     return najlepsza_odleglosc, najlepsza_kombinacja, czas
-
-
-if __name__ == "__main__":
-    dane = wczytaj_dane("../data/Dane_TSP_48.xlsx")
-
-    wielkosci_populacji = [50, 100, 500, 1000]
-    prawdopodobienstwa_mutacji = [0.05, 0.1, 0.2, 0.5]
-    liczby_generacji = [200, 500, 1000, 2000]
-    metody_selekcji = [selekcja_turniejowa, selekcja_ruletkowa]
-    metody_krzyzowania = [krzyzowanie_pmx, krzyzowanie_ox]
-    max_iteracji = 10
-
-    wyniki = []
-
-    for powtorzenie in range(3):
-        for wielkosc_populacji in wielkosci_populacji:
-            for prawdopodobienstwo_mutacji in prawdopodobienstwa_mutacji:
-                for liczba_generacji in liczby_generacji:
-                    for metoda_selekcji in metody_selekcji:
-                        for metoda_krzyzowania in metody_krzyzowania:
-                            najlepsza_odleglosc, najlepsza_kombinacja, czas = algorytm_genetyczny(
-                                dane,
-                                wielkosc_populacji,
-                                prawdopodobienstwo_mutacji,
-                                liczba_generacji,
-                                metoda_selekcji,
-                                metoda_krzyzowania,
-                                max_iteracji
-                            )
-
-                            wyniki.append([
-                                powtorzenie + 1,
-                                wielkosc_populacji,
-                                prawdopodobienstwo_mutacji,
-                                liczba_generacji,
-                                metoda_selekcji.__name__,
-                                metoda_krzyzowania.__name__,
-                                najlepsza_odleglosc,
-                                czas
-                            ])
-
-    kolumny = ["Powtórzenie", "Populacja", "Mutacja", "Generacje", "Selekcja", "Krzyżowanie", "Najlepsza Odległość", "Czas"]
-    df_wyniki = pd.DataFrame(wyniki, columns=kolumny)
-    df_wyniki.to_excel("wyniki_TSP.xlsx", index=False)
-
-    print("Eksperymenty zakończone, wyniki zapisane do wyniki_TSP.xlsx")

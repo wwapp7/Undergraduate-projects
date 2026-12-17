@@ -3,13 +3,12 @@ import time
 import pandas as pd
 
 
+
 def wczytaj_dane(plik):
     dane = pd.read_excel(plik, header=0, index_col=0)
-
     dane.index = dane.index.astype(int)
     dane.columns = dane.columns.astype(int)
-
-    return dane
+    return {m1: [None] + [dane.at[m2, m1].item() for m2 in range(1, len(dane) + 1)] for m1 in dane.columns}
 
 
 def oblicz_odleglosc(lista_miast, kombinacja):
@@ -51,7 +50,7 @@ def tabu(lista_miast, kombinacja_poczatkowa, typ_ruchu, kryterium, liczba_kryter
     start = time.time()
 
     n = len(lista_miast)
-    lista_tabu = pd.DataFrame(0, index=range(n), columns=range(n))
+    lista_tabu = [[0] * n for _ in range(n)]
     najmniejsza_odleglosc = oblicz_odleglosc(lista_miast, kombinacja_poczatkowa)
     najmniejsza_kombinacja = list(kombinacja_poczatkowa)
     aktualna_kombinacja = najmniejsza_kombinacja
@@ -80,8 +79,8 @@ def tabu(lista_miast, kombinacja_poczatkowa, typ_ruchu, kryterium, liczba_kryter
                     nowa_kombinacja = ruch(aktualna_kombinacja, typ_ruchu, i, j)
                     nowa_odleglosc = oblicz_odleglosc(lista_miast, nowa_kombinacja)
 
-                    if (lista_tabu.loc[i, j] == 0 and nowa_odleglosc <= najmniejsza_opcja) or (
-                            lista_tabu.loc[i, j] > 0 and nowa_odleglosc < najmniejsza_odleglosc):
+                    if (lista_tabu[i][j] == 0 and nowa_odleglosc <= najmniejsza_opcja) or (
+                            lista_tabu[i][j] > 0 and nowa_odleglosc < najmniejsza_odleglosc):
                         najmniejsza_opcja = nowa_odleglosc
                         kombinacja_opcja = nowa_kombinacja
                         zrobiony_ruch = [i, j]
@@ -99,18 +98,16 @@ def tabu(lista_miast, kombinacja_poczatkowa, typ_ruchu, kryterium, liczba_kryter
 
         aktualna_kombinacja = kombinacja_opcja
 
-        lista_tabu = lista_tabu.applymap(lambda x: x - 1 if x > 0 else x)
+        lista_tabu = [[x - 1 if x > 0 else x for x in wiersz] for wiersz in lista_tabu]
 
-        lista_tabu.loc[zrobiony_ruch[0], zrobiony_ruch[1]] = dlugosc
+        lista_tabu[zrobiony_ruch[0]][zrobiony_ruch[1]] = dlugosc
 
         if typ_ruchu != "insert":
-            lista_tabu.loc[zrobiony_ruch[1], zrobiony_ruch[0]] = dlugosc
-        print(liczba_iteracji_bez_poprawy)
+            lista_tabu[zrobiony_ruch[1]][zrobiony_ruch[0]] = dlugosc
         if (kryterium == "liczba iteracji" and liczba_iteracji >= liczba_kryterium) or (
                 kryterium == "liczba iteracji bez poprawy" and liczba_iteracji_bez_poprawy >= liczba_kryterium):
             break
         else:
             continue
     koniec = time.time()
-    print(liczba_iteracji)
     return najmniejsza_odleglosc, najmniejsza_kombinacja, (koniec - start) / 60

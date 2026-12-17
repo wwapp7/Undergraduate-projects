@@ -2,7 +2,6 @@ import numpy as np
 import pandas as pd
 import random
 import time
-from openpyxl import load_workbook
 
 
 def wczytaj_dane(plik):
@@ -11,7 +10,8 @@ def wczytaj_dane(plik):
 
 
 def oblicz_dlugosc_trasy(kombinacja, dane):
-    return sum(dane[kombinacja[i - 1], kombinacja[i]] for i in range(len(kombinacja))) + dane[kombinacja[-1], kombinacja[0]]
+    trasa = np.asarray(kombinacja)
+    return sum(dane[np.roll(trasa, 1), trasa].tolist())
 
 
 def selekcja_turniejowa(populacja, oceny, wielkosc_turnieju=3):
@@ -20,59 +20,56 @@ def selekcja_turniejowa(populacja, oceny, wielkosc_turnieju=3):
     return populacja[najlepszy]
 
 
+_ruletka = {"oceny": None, "prawdopodobienstwa": None}
+
+
 def selekcja_ruletkowa(populacja, oceny):
-    odwrocone_oceny = [1 / (ocena + 1e-6) for ocena in oceny]
-    suma_ocen = sum(odwrocone_oceny)
-    prawdopodobienstwa = [ocena / suma_ocen for ocena in odwrocone_oceny]
-    indeks = np.random.choice(range(len(populacja)), p=prawdopodobienstwa)
+    if _ruletka["oceny"] is not oceny:
+        odwrocone_oceny = [1 / (ocena + 1e-6) for ocena in oceny]
+        suma_ocen = sum(odwrocone_oceny)
+        _ruletka["oceny"] = oceny
+        _ruletka["prawdopodobienstwa"] = [ocena / suma_ocen for ocena in odwrocone_oceny]
+    indeks = np.random.choice(range(len(populacja)), p=_ruletka["prawdopodobienstwa"])
     return populacja[indeks]
 
 
 def krzyzowanie_pmx(parent1, parent2):
     size = len(parent1)
     a, b = sorted(random.sample(range(size), 2))
-    child1 = [None] * size
-    child2 = [None] * size
 
-    child1[a:b+1] = parent1[a:b+1]
-    child2[a:b+1] = parent2[a:b+1]
+    def utworz_dziecko(srodek, dawca):
+        dziecko = [None] * size
+        dziecko[a:b + 1] = srodek[a:b + 1]
+        obecne = set(dziecko[a:b + 1])
+        wolne = [j for j in range(size) if j < a or j > b]
+        k = 0
+        for gen in dawca:
+            if gen not in obecne:
+                dziecko[wolne[k]] = gen
+                obecne.add(gen)
+                k += 1
+        return dziecko
 
-    for i in range(size):
-        if parent2[i] not in child1:
-            for j in range(size):
-                if child1[j] is None:
-                    child1[j] = parent2[i]
-                    break
-
-        if parent1[i] not in child2:
-            for j in range(size):
-                if child2[j] is None:
-                    child2[j] = parent1[i]
-                    break
-
-    return child1, child2
+    return utworz_dziecko(parent1, parent2), utworz_dziecko(parent2, parent1)
 
 
 def krzyzowanie_ox(parent1, parent2):
     size = len(parent1)
     a, b = sorted(random.sample(range(size), 2))
-    child1 = [None] * size
-    child2 = [None] * size
 
-    child1[a:b+1] = parent1[a:b+1]
-    child2[a:b+1] = parent2[a:b+1]
+    def utworz_dziecko(srodek, dawca):
+        dziecko = [None] * size
+        dziecko[a:b + 1] = srodek[a:b + 1]
+        obecne = set(dziecko[a:b + 1])
+        pozycja = (b + 1) % size
+        for gen in dawca:
+            if gen not in obecne:
+                dziecko[pozycja] = gen
+                obecne.add(gen)
+                pozycja = (pozycja + 1) % size
+        return dziecko
 
-    def fill_child(child, parent):
-        current_pos = (b + 1) % size
-        for gene in parent:
-            if gene not in child:
-                child[current_pos] = gene
-                current_pos = (current_pos + 1) % size
-
-    fill_child(child1, parent2)
-    fill_child(child2, parent1)
-
-    return child1, child2
+    return utworz_dziecko(parent1, parent2), utworz_dziecko(parent2, parent1)
 
 
 def mutacja(indywidual, prawdopodobienstwo_mutacji):
@@ -80,7 +77,6 @@ def mutacja(indywidual, prawdopodobienstwo_mutacji):
         i, j = random.sample(range(len(indywidual)), 2)
         indywidual[i], indywidual[j] = indywidual[j], indywidual[i]
     return indywidual
-
 
 
 def algorytm_genetyczny(dane, wielkosc_populacji, prawdopodobienstwo_mutacji, liczba_generacji, metoda_selekcji, metoda_krzyzowania):
@@ -91,7 +87,7 @@ def algorytm_genetyczny(dane, wielkosc_populacji, prawdopodobienstwo_mutacji, li
     najlepsza_kombinacja = []
 
     for generacja in range(liczba_generacji):
-        
+
         oceny = [oblicz_dlugosc_trasy(indywidual, dane) for indywidual in populacja]
         najlepszy_idx = np.argmin(oceny)
 
@@ -113,4 +109,3 @@ def algorytm_genetyczny(dane, wielkosc_populacji, prawdopodobienstwo_mutacji, li
 
     czas = time.time() - start_time
     return najlepsza_odleglosc, najlepsza_kombinacja, czas
-

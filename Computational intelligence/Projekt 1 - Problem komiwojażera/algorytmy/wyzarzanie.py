@@ -3,13 +3,12 @@ import time
 import random
 import pandas as pd
 
+
 def wczytaj_dane(plik):
     dane = pd.read_excel(plik, header=0, index_col=0)
-
     dane.index = dane.index.astype(int)
     dane.columns = dane.columns.astype(int)
-
-    return dane
+    return {m1: [None] + [dane.at[m2, m1].item() for m2 in range(1, len(dane) + 1)] for m1 in dane.columns}
 
 def oblicz_odleglosc(lista_miast, kombinacja):
     odleglosc = 0
@@ -59,29 +58,20 @@ def symulowane_wyzarzanie(lista_miast, kombinacja_poczatkowa, temperatura_poczat
     temperatura = temperatura_poczatkowa
 
     for iteracja in range(liczba_iteracji):
-        print(f"Iteracja {iteracja}:")
         for _ in range(liczba_sasiadow):
             i, j = random.sample(range(1, len(lista_miast) + 1), 2)
             nowa_kombinacja = ruch(aktualna_kombinacja, typ_ruchu, i, j)
             nowa_odleglosc = oblicz_odleglosc(lista_miast, nowa_kombinacja)
             delta = nowa_odleglosc - aktualna_odleglosc
 
-
             if delta < 0 or random.random() < math.exp(-delta / temperatura):
                     aktualna_kombinacja = nowa_kombinacja[:]
                     aktualna_odleglosc = nowa_odleglosc
-                    print(f"  Aktualna odległość: {aktualna_odleglosc}")
                     if aktualna_odleglosc < najlepsza_odleglosc:
                         najlepsza_kombinacja = aktualna_kombinacja[:]
                         najlepsza_odleglosc = aktualna_odleglosc
-                        print(f"  Najlepsza odległość: {najlepsza_odleglosc}")
-
-
-
 
         temperatura *= tempo_chlodzenia
-        print(f"  Temperatura: {temperatura}")
-
 
         if temperatura < 0.01:
             break

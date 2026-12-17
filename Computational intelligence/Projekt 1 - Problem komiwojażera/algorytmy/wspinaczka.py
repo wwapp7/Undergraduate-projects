@@ -2,11 +2,12 @@ import time
 import pandas as pd
 import random
 
+
 def wczytaj_dane(plik):
     dane = pd.read_excel(plik, header=0, index_col=0)
     dane.index = dane.index.astype(int)
     dane.columns = dane.columns.astype(int)
-    return dane
+    return {m1: [None] + [dane.at[m2, m1].item() for m2 in range(1, len(dane) + 1)] for m1 in dane.columns}
 
 
 def oblicz_odleglosc(lista_miast, kombinacja):
