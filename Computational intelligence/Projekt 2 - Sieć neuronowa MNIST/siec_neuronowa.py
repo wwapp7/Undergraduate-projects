@@ -1,5 +1,6 @@
+from pathlib import Path
+
 import numpy as np
-from scipy.io import loadmat
 
 
 class Layer:
@@ -133,84 +134,93 @@ def to_categorical(y, num_classes=None):
     return categorical
 
 
-def load_data(file):
-    mnist = loadmat(file)
-    data = mnist["data"].T
-    labels = mnist["label"][0]
-
-    return data, labels
+KATALOG_DANYCH = Path(__file__).resolve().parent / "data"
+LICZBA_TRENINGOWYCH_MNIST = 60000
 
 
-def balanced_datasplit(train_size):
-    data, labels = load_data("mnist-original.mat")
-
-    unique, counts = np.unique(labels, return_counts=True)
-    min_count = counts.min()
-
-    train_count_per_class = int(min_count * train_size)
-
-    balanced_data, balanced_labels = [], []
-    remaining_data, remaining_labels = [], []
-
-    for label in unique:
-        label_indices = np.where(labels == label)[0]
-
-        sampled_indices = np.random.choice(label_indices, train_count_per_class, replace=False)
-
-        remaining_indices = np.setdiff1d(label_indices, sampled_indices)
-
-        balanced_data.append(data[sampled_indices])
-        balanced_labels.append(labels[sampled_indices])
-
-        remaining_data.append(data[remaining_indices])
-        remaining_labels.append(labels[remaining_indices])
-
-    balanced_data = np.concatenate(balanced_data)
-    balanced_labels = np.concatenate(balanced_labels)
-
-    shuffle_train_indices = np.random.permutation(len(balanced_labels))
-    balanced_data = balanced_data[shuffle_train_indices]
-    balanced_labels = balanced_labels[shuffle_train_indices]
-
-    test_data = np.concatenate(remaining_data)
-    test_labels = np.concatenate(remaining_labels)
-
-    shuffle_test_indices = np.random.permutation(len(test_labels))
-    test_data = test_data[shuffle_test_indices]
-    test_labels = test_labels[shuffle_test_indices]
-
-    balanced_data = balanced_data.reshape(balanced_data.shape[0], 1, 28 * 28)
-    balanced_data = balanced_data.astype('float32')
-    balanced_data /= 255
-
-    balanced_labels = to_categorical(balanced_labels)
-
-    test_data = test_data.reshape(test_data.shape[0], 1, 28 * 28)
-    test_data = test_data.astype('float32')
-    test_data /= 255
-    test_labels = to_categorical(test_labels)
-
-    return balanced_data, balanced_labels, test_data, test_labels
+def load_data():
+    plik_mat = KATALOG_DANYCH / "mnist-original.mat"
+    plik_npz = KATALOG_DANYCH / "mnist.npz"
+    if plik_mat.exists():
+        from scipy.io import loadmat
+        mnist = loadmat(plik_mat)
+        return mnist["data"].T, mnist["label"][0].astype(int)
+    if not plik_npz.exists():
+        from sklearn.datasets import fetch_openml
+        data, labels = fetch_openml("mnist_784", version=1, return_X_y=True, as_frame=False, parser="liac-arff")
+        KATALOG_DANYCH.mkdir(exist_ok=True)
+        np.savez_compressed(plik_npz, data=data.astype(np.uint8), labels=labels.astype(int))
+    mnist = np.load(plik_npz)
+    return mnist["data"], mnist["labels"]
 
 
-x_train, y_train, x_test, y_test = balanced_datasplit(0.8)
+def przygotuj(data, labels):
+    data = data.reshape(data.shape[0], 1, 28 * 28).astype('float32') / 255
+    return data, to_categorical(labels, 10)
 
-net = Network()
-net.add(FCLayer(28*28, 50))
-net.add(ActivationLayer(tanh, tanh_prime))
-net.add(FCLayer(50, 10))
-net.add(ActivationLayer(tanh, tanh_prime))
 
-net.use(mse, mse_prime)
-net.fit(x_train, y_train, epochs=30, learning_rate=0.1)
+def podzial_danych(liczba_walidacyjnych=4000, ziarno_walidacji=0):
+    data, labels = load_data()
+    rng = np.random.RandomState(ziarno_walidacji)
+    trening = np.arange(LICZBA_TRENINGOWYCH_MNIST)
+    test = np.arange(LICZBA_TRENINGOWYCH_MNIST, len(labels))
 
-correct_predictions = 0
-total_predictions = len(x_test)
+    walidacja = np.concatenate([
+        rng.choice(trening[labels[trening] == klasa], liczba_walidacyjnych // 10, replace=False)
+        for klasa in range(10)
+    ])
+    pula = np.setdiff1d(trening, walidacja)
+    return {
+        "dane": data, "etykiety": labels, "pula": pula,
+        "walidacja": przygotuj(data[walidacja], labels[walidacja]),
+        "test": przygotuj(data[test], labels[test]),
+    }
 
-for i in range(total_predictions):
-    output = net.predict(x_test[i:i+1])[0]
-    predicted_label = np.argmax(output)
-    true_label = np.argmax(y_test[i])
-    if predicted_label == true_label:
-        correct_predictions += 1
-print(f"Dokładność na zbiorze testowym: {correct_predictions / total_predictions:.2%}")
+
+def zbior_treningowy(podzial, liczba, ziarno):
+    rng = np.random.RandomState(ziarno)
+    pula, etykiety = podzial["pula"], podzial["etykiety"]
+    klasy = etykiety[pula]
+    udzialy = np.array([np.sum(klasy == k) for k in range(10)]) * liczba / len(pula)
+    liczebnosci = np.floor(udzialy).astype(int)
+    for k in np.argsort(-(udzialy - liczebnosci))[:liczba - liczebnosci.sum()]:
+        liczebnosci[k] += 1
+    wybrane = np.concatenate([
+        rng.choice(pula[klasy == k], liczebnosci[k], replace=False) for k in range(10)
+    ])
+    wybrane = wybrane[rng.permutation(len(wybrane))]
+    return przygotuj(podzial["dane"][wybrane], etykiety[wybrane])
+
+
+def dokladnosc(net, x, y):
+    wyjscie = net.predict(x.reshape(1, -1, 28 * 28))[0]
+    return float(np.mean(np.argmax(wyjscie, axis=1) == np.argmax(y, axis=1)))
+
+
+FUNKCJE_AKTYWACJI = {
+    "tanh": (tanh, tanh_prime),
+    "sigmoid": (sigmoid, sigmoid_prime),
+    "relu": (relu, relu_prime),
+}
+
+
+def zbuduj_siec(liczba_neuronow, funkcja_aktywacji, ziarno):
+    np.random.seed(ziarno)
+    net = Network()
+    net.add(FCLayer(28*28, liczba_neuronow))
+    net.add(ActivationLayer(*FUNKCJE_AKTYWACJI[funkcja_aktywacji]))
+    net.add(FCLayer(liczba_neuronow, 10))
+    net.add(ActivationLayer(tanh, tanh_prime))
+    net.use(mse, mse_prime)
+    return net
+
+
+if __name__ == "__main__":
+    podzial = podzial_danych()
+    x_train, y_train = zbior_treningowy(podzial, 56000, ziarno=1)
+
+    net = zbuduj_siec(50, "tanh", ziarno=1)
+    net.fit(x_train, y_train, epochs=30, learning_rate=0.1)
+
+    print(f"Dokładność na zbiorze walidacyjnym: {dokladnosc(net, *podzial['walidacja']):.2%}")
+    print(f"Dokładność na zbiorze testowym: {dokladnosc(net, *podzial['test']):.2%}")

@@ -17,25 +17,31 @@ The network is implemented without any deep-learning framework:
 | Output layer | 10 neurons, tanh (predicted digit = neuron with the highest output) |
 | Loss | Mean squared error (instead of the usual softmax + cross-entropy) |
 | Training | Per-sample gradient descent, learning rate 0.1 |
-| Metric | Accuracy on the test set |
+| Metric | Accuracy on the official MNIST test set (model selection on a separate validation set) |
 
 ## Experiment
 
-All combinations of the parameters below were tested, and each combination was repeated three times (192 configurations × 3 = 576 networks):
+The data were split into three disjoint parts:
+
+- **test set:** the official MNIST test set (10 000 images), the same for all networks;
+- **validation set:** 4 000 images (400 per digit) taken from the official training part;
+- **training sets:** drawn from the remaining 56 000 images, keeping the class proportions.
+
+The best configuration was chosen on the validation set only, and its test accuracy is the final estimate. All combinations of the parameters below were tested, and each combination was repeated three times with fixed seeds (192 configurations × 3 = 576 networks):
 
 | Parameter | Values |
 |---|---|
-| Training set size (class-balanced) | 1 000, 10 000, 28 000, 56 000 |
+| Training set size | 1 000, 10 000, 28 000, 56 000 |
 | Hidden neurons | 10, 20, 30, 50 |
 | Epochs | 10, 20, 30, 50 |
 | Hidden activation | ReLU, sigmoid, tanh |
 
 ## Key findings
 
-- **The best configuration** (28 000 training examples, 50 neurons, 30 epochs, ReLU) reached **95.89%** mean test accuracy. This is comparable to the simple fully connected networks reported in the literature (92–97.65%), despite using MSE and plain gradient descent.
-- **Training set size** was by far the most important factor, explaining about 50% of the variance in accuracy (η²). It was followed by the number of hidden neurons (14%) and the number of epochs (4%).
+- **The best configuration** on the validation set (56 000 training examples, 50 neurons, 50 epochs, sigmoid) reached **95.3%** mean validation accuracy and **95.2%** mean test accuracy. This is comparable to the simple fully connected networks reported in the literature (92–97.65%), despite using MSE and plain gradient descent.
+- **Training set size** was the most important factor, explaining about 30% of the variance in accuracy (η²). It was followed by the number of hidden neurons (20%) and the activation function (20%). The number of epochs explained only 2%, but more epochs reduced the number of failed runs.
 - **10 hidden neurons** were a bottleneck. Accuracy improved steadily up to 50 neurons.
-- **The best activation function depended on the other parameters.** ReLU won most configurations for medium-sized training sets, but it became unstable with 56 000 examples: with per-sample updates and a fixed learning rate of 0.1, its mean accuracy dropped from 92.8% to 84.7%. Sigmoid learned more slowly but was the most stable, and it was the best choice for the largest training set.
+- **Sigmoid was the best activation function** in all 64 combinations of training set size, neurons and epochs, and it gave the most repeatable results. ReLU was the least stable: with per-sample updates and a fixed learning rate of 0.1, many ReLU networks failed to learn, especially with 10 hidden neurons. Tanh was in between.
 
 ## Repository structure
 
@@ -43,7 +49,8 @@ All combinations of the parameters below were tested, and each combination was r
 Projekt 2 - Sieć neuronowa MNIST/
 ├── Siec-neuronowa-MNIST.Rmd     # analysis report (R Markdown → PDF)
 ├── Siec-neuronowa-MNIST.pdf     # rendered report
-├── siec_neuronowa.py            # network implementation (NumPy)
+├── siec_neuronowa.py            # network implementation and data split (NumPy)
+├── eksperyment_mnist.py         # trains all 576 networks in parallel
 ├── wciecia.lua                  # Pandoc filter: paragraph indentation
 ├── requirements.txt
 ├── img/logo_agh.png             # title-page logo
@@ -56,12 +63,15 @@ Projekt 2 - Sieć neuronowa MNIST/
 | Column | Description |
 |---|---|
 | `powtorzenie` | repetition number (1–3) |
+| `ziarno` | random seed of the run |
 | `liczba_danych_treningowych` | training set size |
 | `liczba_warstw_ukrytych` | number of hidden layers (always 1) |
 | `liczba_neuronow` | neurons in the hidden layer |
 | `liczba_epok` | number of epochs |
 | `funkcja_aktywacji` | hidden-layer activation (`relu`, `sigmoid`, `tanh`) |
-| `dokladnosc` | test-set accuracy in % |
+| `dokladnosc_walidacyjna` | validation-set accuracy in % |
+| `dokladnosc_testowa` | test-set accuracy in % |
+| `czas_s` | training and evaluation time in seconds |
 
 ## Data Sources and Licensing
 
@@ -85,14 +95,16 @@ of the project's source code and report.
 
 ## Running the network
 
-The dataset is not included in the repository (≈55 MB). Download `mnist-original.mat` from [Kaggle – MNIST original](https://www.kaggle.com/datasets/avnishnish/mnist-original) and place it next to `siec_neuronowa.py`.
+The dataset is not included in the repository (≈55 MB). Download `mnist-original.mat` from [Kaggle – MNIST original](https://www.kaggle.com/datasets/avnishnish/mnist-original) and place it in a `data/` folder next to `siec_neuronowa.py`. If the file is missing, the scripts download MNIST with scikit-learn instead.
 
 ```bash
 pip install -r requirements.txt
 python siec_neuronowa.py
+python eksperyment_mnist.py
 ```
 
-The script trains a single example configuration (50 hidden neurons, tanh, 30 epochs) and prints the test-set accuracy. To reproduce other configurations, change the layer sizes, activation functions, number of epochs and training-set fraction at the bottom of the file. Training uses per-sample updates in pure NumPy, so larger configurations take a long time.
+- **`siec_neuronowa.py`** trains a single example configuration (56 000 training examples, 50 hidden neurons, tanh, 30 epochs) and prints its validation and test accuracy.
+- **`eksperyment_mnist.py`** trains all 576 networks in parallel (`--procesy N` sets the number of processes) and writes `wyniki/SiecNeuronowa_wyniki.csv`. Results are appended as they come in, so an interrupted run resumes where it stopped. The full experiment takes about 1.5–2 hours on a 12-core laptop.
 
 ## Rendering the report
 
