@@ -6,6 +6,12 @@
 
 A study of how the hyperparameters of a simple feed-forward neural network, written from scratch in NumPy, affect its accuracy in recognising handwritten digits from the MNIST dataset. A total of 576 networks were trained, and their results were analysed in an R Markdown report.
 
+## My contribution
+
+- Wrote all of the code, including the neural network implemented from scratch in NumPy and the training experiment
+- Wrote the descriptions (except for the literature review) and visualised the results
+- Prepared the final report in R Markdown
+
 ## Network
 
 The network is implemented without any deep-learning framework:

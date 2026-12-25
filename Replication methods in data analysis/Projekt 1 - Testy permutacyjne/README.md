@@ -6,6 +6,12 @@
 
 Permutation tests compared with classical statistical tests on county-level data from two Polish voivodeships. The first part compares the distributions of four variables between the voivodeships: means, variances, skewness and kurtosis. The second part tests the significance of linear correlations between the variables within each voivodeship.
 
+## My contribution
+
+- Found and prepared the data
+- Fixed the permutation test of correlation, which was one-sided and gave wrong results for negative correlations
+- Prepared the final report in R Markdown
+
 ## Data Sources and Licensing
 
 The analysis uses county-level data obtained from the

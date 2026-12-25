@@ -6,6 +6,12 @@
 
 Four bootstrap methods for building a confidence interval for the ratio of variances of a variable in two groups, compared with the classical F-based interval. The data are four county-level variables from the Masovian and Silesian voivodeships.
 
+## My contribution
+
+- Found and prepared the data
+- Added to the interpretation that a negative lower bound of the basic interval is impossible for a ratio of variances, and explained why the percentile and studentized intervals are closest to the classical one
+- Prepared the final report in R Markdown
+
 ## Data Sources and Licensing
 
 The analysis uses county-level statistical data obtained

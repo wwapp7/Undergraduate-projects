@@ -10,6 +10,12 @@ An implementation and comparison of three ray-tracing algorithms for procedurall
 |---|---|---|
 | ![Sphere](wyniki/sfera_algorytm_I.png) | ![Torus](wyniki/torus_algorytm_I.png) | ![Tanglecube](wyniki/tanglecube_algorytm_I.png) |
 
+## My contribution
+
+- Wrote all of the code: revised affine arithmetic, the three intersection algorithms and the comparison
+- Described how algorithms II and III work
+- Prepared the final report in R Markdown
+
 ## Algorithms
 
 | Algorithm | Function in `main.py` | Idea |

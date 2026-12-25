@@ -6,6 +6,12 @@
 
 A comparison of seven heuristics and metaheuristics for the symmetric Travelling Salesman Problem on three classic TSPLIB instances. Every algorithm was run over a grid of its parameters, and all saved tours were re-verified against the distance matrices. Every randomised run uses its own fixed seed, so the whole experiment (except Excel Solver) can be reproduced exactly with the scripts in `algorytmy/`. Solution quality is measured as the percentage gap to the published TSPLIB reference optimal tour length.
 
+## My contribution
+
+- Implemented tabu search and the basic genetic algorithm (without modifications), and described their results
+- Fixed the fitness function, which counted the last edge of the route twice
+- Prepared the final report in R Markdown
+
 ## Instances
 
 | Cities | TSPLIB instance | Optimal tour length |

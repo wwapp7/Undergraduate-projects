@@ -6,6 +6,12 @@
 
 Descriptive statistics and normality tests for four county-level variables from two Polish voivodeships. A gamma distribution is then fitted to the least normal variable, and Monte Carlo simulation is used to find empirical critical values of the two-sample t-test.
 
+## My contribution
+
+- Found and prepared the data
+- Fixed the comparison of critical values, in which empirical 5% and 95% quantiles were compared with theoretical 2.5% and 97.5% quantiles
+- Prepared the final report in R Markdown
+
 ## Data Sources and Licensing
 
 The project uses county-level statistical data obtained
