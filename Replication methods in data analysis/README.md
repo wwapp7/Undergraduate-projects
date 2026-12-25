@@ -13,8 +13,8 @@ Projects completed for the **Replication Methods in Data Analysis** (*Metody rep
 | Project | Methods | Report |
 |---|---|---|
 | [Projekt 1 - Testy permutacyjne](Projekt%201%20-%20Testy%20permutacyjne) | Permutation tests for comparing two groups (means, variances, skewness, kurtosis) and for the significance of correlations, compared with classical tests | [PDF](Projekt%201%20-%20Testy%20permutacyjne/Testy-permutacyjne.pdf) |
-| [Projekt 2 - Testy normalności i metoda Monte Carlo](Projekt%202%20-%20Testy%20normalnos%CC%81ci%20i%20metoda%20Monte%20Carlo) | Descriptive statistics, normality tests (Shapiro–Wilk, Kolmogorov–Smirnov, Jarque–Bera), gamma distribution fit, Monte Carlo critical values of the t-test | [PDF](Projekt%202%20-%20Testy%20normalnos%CC%81ci%20i%20metoda%20Monte%20Carlo/Testy-normalnosci-i-Monte-Carlo.pdf) |
-| [Projekt 3 - Bootstrapowe przedziały ufności](Projekt%203%20-%20Bootstrapowe%20przedzia%C5%82y%20ufnos%CC%81ci) | Bootstrap confidence intervals for the ratio of variances: normal approximation, percentile, basic and studentised, compared with the F-test interval | [PDF](Projekt%203%20-%20Bootstrapowe%20przedzia%C5%82y%20ufnos%CC%81ci/Bootstrapowe-przedzialy-ufnosci.pdf) |
+| [Projekt 2 - Testy normalności i metoda Monte Carlo](Projekt%202%20-%20Testy%20normalno%C5%9Bci%20i%20metoda%20Monte%20Carlo) | Descriptive statistics, normality tests (Shapiro–Wilk, Kolmogorov–Smirnov, Jarque–Bera), gamma distribution fit, Monte Carlo critical values of the t-test | [PDF](Projekt%202%20-%20Testy%20normalno%C5%9Bci%20i%20metoda%20Monte%20Carlo/Testy-normalnosci-i-Monte-Carlo.pdf) |
+| [Projekt 3 - Bootstrapowe przedziały ufności](Projekt%203%20-%20Bootstrapowe%20przedzia%C5%82y%20ufno%C5%9Bci) | Bootstrap confidence intervals for the ratio of variances: normal approximation, percentile, basic and studentised, compared with the F-test interval | [PDF](Projekt%203%20-%20Bootstrapowe%20przedzia%C5%82y%20ufno%C5%9Bci/Bootstrapowe-przedzialy-ufnosci.pdf) |
 
 ## Data
 
